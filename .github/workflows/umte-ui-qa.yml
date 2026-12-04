@@ -2,37 +2,8 @@ name: UMTE - verifica layout mobile e desktop
 on:
   push:
     branches: [main]
-    paths:
-      - 'app.html'
-      - 'cloud-bootstrap.js'
-      - 'mobile-shift-cards.js'
-      - 'mobile-shift-cards.css'
-      - 'mobile-polish.css'
-      - 'tests/**'
-      - 'accessi-colleghi.html'
-      - 'imposta-password.html'
-      - 'accesso-guidato.js'
-      - 'accesso-guidato.css'
-      - 'guida-rapida.js'
-      - 'guida-rapida.css'
-      - 'ted-document-archive.js'
-      - 'segnalazioni.js'
-      - 'essenziale-ui.js'
-      - 'cloud-runtime.js'
-      - 'course-availability-ui.js'
-      - 'congedo-operativo-ui.js'
-      - 'rapportino-non-programmato-ui.js'
-      - 'mansioni-superiori-ui.js'
-      - 'competence-layout-fixes.js'
-      - 'accounting-template-fallback.js'
-      - 'cloud-save-conflict.js'
-      - 'rgls-overtime-ui.js'
-      - 'my-team-ui.js'
-      - 'personal-event-reminder.js'
-      - 'energy-maintenance-ui.js'
-      - 'abilitazioni.js'
-      - 'interfaccia-2026.css'
-      - '.github/workflows/umte-ui-qa.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
