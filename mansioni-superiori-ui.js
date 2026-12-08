@@ -37,7 +37,12 @@
  exportArea.append(label('Mese del riepilogo',month),label('Impianto/nucleo',nucleus),exportButton,exportStatus);
  section.append(title,fields,exportArea);dialog.append(section);heading.append(btn);document.body.append(dialog);
  btn.onclick=()=>{date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());month.value=date.value.slice(0,7);status.textContent='';dialog.showModal();};
- const split=p=>({name:String(p?.name||p?.displayName||'').trim(),surname:String(p?.surname||'').trim()});
+ const split=p=>{
+  const surname=String(p?.surname||'').trim(),name=String(p?.name||'').trim();
+  if(surname&&name)return {surname,name};
+  const full=String(p?.displayName||name||'').trim().split(/\s+/);
+  return {surname:surname||full.shift()||'',name:name&&surname?name:full.join(' ')};
+ };
  function validAbsence(pid,d){
   return (state.variations||[]).some(x=>String(x.personId)===pid&&x.date===d&&['C','MM','CP','CS','AS','ASP','H','INF'].includes(String(x.shift||'')))||
    (state.leaveRequests||[]).some(x=>String(x.personId)===pid&&x.from<=d&&x.to>=d&&['approved','confirmed','accepted'].includes(String(x.status||'').toLowerCase()));
@@ -68,7 +73,7 @@
   api.persist();api.renderAll?.();status.textContent='Giornata registrata: controlla la conferma del salvataggio online.';
  });
  const xml=s=>String(s??'').replace(/[<>&"'\u0000-\u001f]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]||''));
- async function xlsx(rows,scope,ym){
+ async function xlsx(rows,scope,ym,warnings=0){
   if(typeof JSZip==='undefined')throw Error('Generatore Excel non caricato');
   const zip=new JSZip(),ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const c=(col,row,value,style=0)=>'<c r="'+col+row+'" t="inlineStr"'+(style?' s="'+style+'"':'')+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
@@ -90,25 +95,94 @@
   zip.file('xl/worksheets/sheet1.xml',sheet);zip.file('xl/worksheets/sheet2.xml',notes);
   return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  }
- exportButton.onclick=async()=>{
-  const ym=month.value,area=nucleus.value;
-  if(!ym||!area){exportStatus.textContent='Seleziona mese e nucleo.';return;}
-  const groups=new Map();
-  for(const r of state.competencies||[]){
-   const v=r.superiorReplacement,p=people.find(p=>String(p.id)===String(r.personId));
-   if(!r.allowances?.superior||!v||!r.date?.startsWith(ym)||r.nucleus!==area||!p)continue;
-   const key=[r.personId,v.replacementCid,v.actingRole,v.replacementRole,v.motive].join('|');
-   if(!groups.has(key))groups.set(key,{p,v,dates:new Set()});groups.get(key).dates.add(r.date);
+
+ // Scarica mansioni superiori con gli stessi filtri usati da RP e straordinari.
+ // Nessuna registrazione o indennità viene modificata dall'esportazione.
+ const downloadBtn=document.createElement('button');
+ downloadBtn.id='downloadSuperior';
+ downloadBtn.type='button';downloadBtn.className='button secondary';
+ downloadBtn.textContent='Scarica mansioni superiori';
+ downloadBtn.setAttribute('data-permission','archive');
+ const headingActions=document.querySelector('#competencies .heading-actions');
+ const overtimeBtn=document.getElementById('downloadOvertime');
+ if(headingActions&&overtimeBtn)overtimeBtn.insertAdjacentElement('afterend',downloadBtn);
+ const newStatus=document.createElement('p');
+ newStatus.id='umteSuperiorExportStatus';newStatus.setAttribute('role','status');
+ newStatus.style.cssText='font-size:12px;color:#405c69;margin:5px 0';
+ const toolbar=document.querySelector('#competencies .toolbar');
+ if(toolbar)toolbar.insertAdjacentElement('afterend',newStatus);
+ function byCid(cid){return people.find(p=>String(p.id)===String(cid));}
+ function superiorRecord(c){
+  if(c?.allowances?.superior!==true&&c?.manualContribution?.allowances?.superior!==true&&c?.manualOverride?.allowances?.superior!==true)return null;
+  let v=c.superiorReplacement;
+  if(!v){
+   // Import documentale preesistente: recupera soltanto ciò che è scritto nel dettaglio.
+   const details=String(c.superiorDetails||c.manualContribution?.superiorDetails||'');
+   const name=details.match(/sostituzione di\s+([^,;(]+?)(?=,|\s*\(|$)/i)?.[1]?.trim()||'';
+   const replaced=people.find(p=>name&&String(p.displayName||'').toLocaleLowerCase('it')===name.toLocaleLowerCase('it'));
+   const role=details.match(/figura\s+([^,;.]+)/i)?.[1]?.trim()||'';
+   const motive=details.match(/motivazione\s+([^,;.]+)/i)?.[1]?.trim()||'';
+   v={replacementCid:replaced?.id||'',replacementName:name,replacementNucleus:replaced?.nucleus||'',replacementRole:role,actingRole:'',motive};
   }
-  if(!groups.size){exportStatus.textContent='Nessuna mansione superiore registrata nel periodo.';return;}
-  const rows=[...groups.values()].map(({p,v,dates})=>{
-   const first=split(p),repl=split(people.find(x=>String(x.id)===v.replacementCid)||{displayName:v.replacementName});
-   return [first.surname,first.name,String(p.id),p.nucleus,v.actingRole,repl.surname,repl.name,String(v.replacementCid),v.replacementNucleus,v.replacementRole,v.motive,dates.size,[...dates].sort().map(d=>Number(d.slice(8))).join(', ')];
-  });
+  return {record:c,person:byCid(c.personId),replacement:v,needsCheck:c.status==='pending_review'||c.status==='pending'||!v.replacementCid||!v.actingRole||!v.replacementRole||!v.motive};
+ }
+ function collect(from,to,area){
+  const groups=new Map();
+  for(const item of state.competencies||[]){
+   if(!item?.date||item.date<from||item.date>to)continue;
+   const it=superiorRecord(item);if(!it||!it.person)continue;
+   const nucleus=it.person.nucleus||item.nucleus||'';
+   if(area&&nucleus!==area)continue;
+   const ym=item.date.slice(0,7),v=it.replacement;
+   const key=[nucleus,ym,it.person.id,String(v.replacementCid||v.replacementName||''),v.actingRole||'',v.replacementRole||'',v.motive||''].join('|');
+   if(!groups.has(key))groups.set(key,{...it,nucleus,ym,dates:new Set(),warnings:0});
+   const group=groups.get(key);group.dates.add(item.date);
+   if(it.needsCheck)group.warnings=1;
+  }
+  const output=new Map();
+  for(const g of groups.values()){
+   const key=g.nucleus+'|'+g.ym;if(!output.has(key))output.set(key,{nucleus:g.nucleus,ym:g.ym,rows:[],warnings:0});
+   const pack=output.get(key),first=split(g.person),sub=split(byCid(g.replacement.replacementCid)||{displayName:g.replacement.replacementName});
+   pack.rows.push([first.surname,first.name,String(g.person.id),g.person.nucleus||'',g.replacement.actingRole||'',sub.surname,sub.name,String(g.replacement.replacementCid||''),g.replacement.replacementNucleus||'',g.replacement.replacementRole||'',g.replacement.motive||'',g.dates.size,[...g.dates].sort().map(d=>Number(d.slice(8))).join(', ')]);
+   pack.warnings+=g.warnings;
+  }
+  return [...output.values()].sort((a,b)=>a.ym.localeCompare(b.ym)||a.nucleus.localeCompare(b.nucleus));
+ }
+ async function saveBlob(blob,filename){
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),12000);
+ }
+ async function exportRange(from,to,area,statusNode){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to){statusNode.textContent='Seleziona un periodo valido.';return;}
+  if(typeof JSZip==='undefined'){statusNode.textContent='Generatore Excel non disponibile.';return;}
+  const groups=collect(from,to,area);
+  if(!groups.length){statusNode.textContent='Nessuna mansione superiore registrata nel periodo e nucleo selezionati.';return;}
+  statusNode.textContent='Generazione del modulo in corso…';
   try{
-   const blob=await xlsx(rows,area,ym),url=URL.createObjectURL(blob),link=document.createElement('a');
-   link.href=url;link.download='MANSIONI_SUPERIORI_'+area.replace(/[^\w-]/g,'_')+'_'+ym+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
-   exportStatus.textContent=rows.length+' sostituzioni esportate. Verifica il prospetto prima dell’invio.';
-  }catch(e){exportStatus.textContent=e.message||'Impossibile creare il riepilogo Excel';}
+   const files=[];
+   for(const g of groups){
+    const file=await xlsx(g.rows,g.nucleus,g.ym,g.warnings),name='MANSIONI_SUPERIORI_'+g.nucleus.replace(/[^\w-]/g,'_')+'_'+g.ym+'.xlsx';
+    files.push({name,blob:file});
+   }
+   if(files.length===1)await saveBlob(files[0].blob,files[0].name);
+   else {
+    const zip=new JSZip();
+    for(const f of files)zip.file(f.name,f.blob);
+    await saveBlob(await zip.generateAsync({type:'blob',compression:'DEFLATE'}),'MANSIONI_SUPERIORI_'+from+'_'+to+'.zip');
+   }
+   const total=groups.reduce((n,g)=>n+g.rows.length,0),checks=groups.reduce((n,g)=>n+g.warnings,0);
+   statusNode.textContent=total+' sostituzioni in '+files.length+' moduli XLSX'+(checks?' · '+checks+' registrazioni da verificare/certificare':'')+'. Nessuna conferma automatica delle indennità.';
+  }catch(error){statusNode.textContent='Esportazione non riuscita: '+String(error?.message||error);}
+ }
+ downloadBtn.addEventListener('click',()=>{
+  const from=$('accountingFrom')?.value,to=$('accountingTo')?.value,area=$('accountingNucleus')?.value||'';
+  exportRange(from,to,area,newStatus);
+ });
+ exportButton.onclick=()=> {
+  const ym=month.value,area=nucleus.value;
+  if(!/^\d{4}-\d{2}$/.test(ym)||!area){exportStatus.textContent='Seleziona mese e nucleo.';return;}
+  const days=new Date(Number(ym.slice(0,4)),Number(ym.slice(5)),0).getDate();
+  exportRange(ym+'-01',ym+'-'+String(days).padStart(2,'0'),area,exportStatus);
  };
 })();
