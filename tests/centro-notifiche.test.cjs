@@ -1,0 +1,7 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {build,_internal}=require('../centro-notifiche-regole.js');const base={today:'2026-12-07',user:{personId:'1',permissions:[]}};
+test('invalid dates',()=>{assert.equal(_internal.isDate('2026-02-31'),false);assert.equal(_internal.isDate('2028-02-29'),true);});
+test('private medical appointments',()=>{const r=build({...base,data:{medicalAppointments:[{id:1,personId:'1',date:'2026-12-08',reason:'SECRET',location:'SECRET'},{id:2,personId:'2',date:'2026-12-08'}]}});assert.equal(r.length,1);assert.doesNotMatch(JSON.stringify(r),/SECRET/);});
+test('activity filtering and duplicate removal',()=>{const a={id:1,date:'2026-12-08',people:['1'],title:'A'};assert.equal(build({...base,data:{activities:[a,a,{...a,id:2,status:'draft'},{...a,id:3,people:['2']}]}}).length,1);});
+test('changed activity becomes new',()=>{const a={id:1,date:'2026-12-08',people:['1'],title:'A'};const get=x=>build({...base,data:{activities:[x]}})[0].id;assert.notEqual(get(a),get({...a,title:'B'}));});
+test('approval permission',()=>{const data={leaveRequests:[{id:1,status:'submitted'}]};assert.equal(build({...base,data}).length,0);assert.equal(build({...base,data,canApprove:true}).length,1);});
+test('invalid course interval',()=>{assert.equal(build({...base,data:{trainingEvents:[{id:1,personIds:['1'],startDate:'2026-12-09',endDate:'2026-12-08'}]}}).length,0);});
