@@ -12,9 +12,10 @@ const romeToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year
 const user0=window.UMTE_SHARED.user;
 const storeKey='umte-notifiche-lette:'+String(user0.personId||user0.id||'utente');
 const hash=t=>{let x=2166136261;for(let i=0;i<t.length;i++){x^=t.charCodeAt(i);x=Math.imul(x,16777619);}return (x>>>0).toString(36);};
+let timer=null,closed=false;
 const mem=new Set(); // copia in memoria: funziona anche se localStorage non è disponibile (navigazione privata, restrizioni)
 const readSet=()=>{const out=new Set(mem);try{const v=JSON.parse(localStorage.getItem(storeKey)||'[]');if(Array.isArray(v))v.forEach(x=>{if(typeof x==='string')out.add(x);});}catch{}return out;};
-const saveSet=s=>{s.forEach(x=>mem.add(x));try{localStorage.setItem(storeKey,JSON.stringify([...s].slice(-300)));}catch{}};
+const saveSet=s=>{mem.clear();[...s].slice(-300).forEach(x=>mem.add(x));try{localStorage.setItem(storeKey,JSON.stringify([...s].slice(-300)));}catch{}};
 const source=()=>{const a=window.UMTEAuthorizedState;if(a&&typeof a.get==='function'){const st=a.get();return st?st.data:null;}return null;};
 const compute=()=>{try{const data=source();if(!data)return [];return rules.build({data,user:window.UMTE_SHARED&&window.UMTE_SHARED.user,today:romeToday(),
  canApprove:typeof window.UMTELeave?.can==='function'?!!window.UMTELeave.can('approve'):undefined});}catch{return [];}};
@@ -49,6 +50,7 @@ const panel=document.createElement('aside');panel.id='umteNotifPanel';panel.setA
 
 const levelLabel={urgent:'Urgente',warn:'Importante',info:'Informativa'};
 function render(){
+ if(closed)return;
  const items=compute(),read=readSet(),fresh=items.filter(i=>isNew(i,read)).length;
  badge.hidden=fresh===0;badge.textContent=fresh>9?'9+':String(fresh);
  btn.setAttribute('aria-label',fresh?`Notifiche: ${fresh} da leggere`:'Notifiche: nessuna novità');
@@ -81,16 +83,17 @@ btn.addEventListener('click',()=>panel.hidden?open():close());
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){close();btn.focus();}});
 document.addEventListener('click',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!btn.contains(e.target))close();});
 window.UMTENotificheRefresh=render;
-window.UMTENotificheClear=()=>{mem.clear();panel.remove();btn.remove();};
+window.UMTENotificheClear=()=>{closed=true;clearInterval(timer);document.removeEventListener('umte:data-changed',render);document.removeEventListener('visibilitychange',onVisibility);mem.clear();panel.replaceChildren();panel.remove();btn.remove();style.remove();};
 document.addEventListener('umte:data-changed',render);
 
+function onVisibility(){if(!document.hidden)render();}
 function mount(){
  const top=document.querySelector('header.topbar'),menu=document.getElementById('userMenu');
- if(!top||btn.isConnected)return;
+ if(closed||!top||btn.isConnected)return;
  if(menu)menu.insertAdjacentElement('beforebegin',btn);else top.append(btn);
  document.body.append(panel);render();
- setInterval(render,60*1000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
+ timer=setInterval(render,60*1000);
+ document.addEventListener('visibilitychange',onVisibility);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
