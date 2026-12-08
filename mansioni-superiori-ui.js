@@ -75,27 +75,52 @@
  const xml=s=>String(s??'').replace(/[<>&"'\u0000-\u001f]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]||''));
  async function xlsx(rows,scope,ym,warnings=0){
   if(typeof JSZip==='undefined')throw Error('Generatore Excel non caricato');
-  const zip=new JSZip(),ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-  const c=(col,row,value,style=0)=>'<c r="'+col+row+'" t="inlineStr"'+(style?' s="'+style+'"':'')+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
-  const letters='ABCDEFGHIJKLM'.split('');
-  const sheetRows=[];
-  const add=(r,values,style=0)=>sheetRows.push('<row r="'+r+'">'+values.map((v,i)=>v==null?'':c(letters[i],r,v,style)).join('')+'</row>');
-  add(1,['Direzione: D.T.P. MILANO','','','S.O. U.T. MILANO LINEE NORD','','','','Impianto: NUCLEO T.E. '+scope,'','','','MESE DI: '+ym]);
-  add(5,['RIEPILOGO UTILIZZAZIONE IN MANSIONI DI LIVELLO SUPERIORE PER SOSTITUZIONE DI LAVORATORE ASSENTE CON DIRITTO ALLA CONSERVAZIONE DEL POSTO']);
-  add(7,['DIPENDENTE INDIVIDUATO PER LA SOSTITUZIONE','','','','','DIPENDENTE SOSTITUITO CON DIRITTO ALLA CONSERVAZIONE DEL POSTO']);
-  add(8,['COGNOME','NOME','CID','IMPIANTO','FIGURA PROF.LE','COGNOME','NOME','CID','IMPIANTO','FIGURA PROF.LE','MOTIVAZIONE','N° GIORNATE LAVORATIVE (1)','DATA (2)'],1);
-  rows.forEach((r,i)=>add(9+i,r,0));
-  const sheet='<worksheet xmlns="'+ns+'"><cols>'+letters.map((x,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+([18,18,14,25,24,18,18,14,25,24,24,17,29][i])+'" customWidth="1"/>').join('')+'</cols><sheetData>'+sheetRows.join('')+'</sheetData><mergeCells count="3"><mergeCell ref="A5:M5"/><mergeCell ref="A7:E7"/><mergeCell ref="F7:M7"/></mergeCells></worksheet>';
-  const notes='<worksheet xmlns="'+ns+'"><sheetData><row r="1">'+c('A',1,'NOTA PER LA COMPILAZIONE',1)+'</row><row r="3">'+c('A',3,'Il conteggio riporta le giornate effettivamente registrate per la stessa sostituzione nel mese.')+'</row><row r="4">'+c('A',4,'Verificare la documentazione dell’assenza con diritto alla conservazione del posto.')+'</row><row r="5">'+c('A',5,'Il prospetto deve essere controllato prima dell’invio ufficiale.')+'</row></sheetData></worksheet>';
-  zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
-  zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-  zip.file('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="RIEPILOGO" sheetId="1" r:id="rId1"/><sheet name="NOTA PER LA COMPILAZIONE" sheetId="2" r:id="rId2"/></sheets></workbook>');
-  zip.file('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
-  zip.file('xl/styles.xml','<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/></font><font><b/><sz val="11"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>');
-  zip.file('xl/worksheets/sheet1.xml',sheet);zip.file('xl/worksheets/sheet2.xml',notes);
-  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const template=window.UMTE_MS_ORIGINAL_TEMPLATE;
+  if(!template)throw Error('Modello RFI originale non caricato: aggiorna la pagina.');
+  if(rows.length>14)throw Error('Il modulo originale contiene 14 righe: esportazione da suddividere.');
+  // Si compila il vero RIEPILOGO originale, preservando stemma RFI, stili, firme,
+  // note, impostazioni di stampa e foglio con istruzioni dell'utente.
+  const zip=await JSZip.loadAsync(template,{base64:true});
+  const sheetPath='xl/worksheets/sheet2.xml';
+  const original=await zip.file(sheetPath)?.async('string');
+  if(!original)throw Error('Foglio RIEPILOGO non presente nel modello aziendale.');
+  const doc=new DOMParser().parseFromString(original,'application/xml');
+  if(doc.querySelector('parsererror'))throw Error('Modello Excel non leggibile.');
+  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const name=doc.getElementsByTagNameNS(ns,'sheetData')[0];
+  if(!name)throw Error('Righe del modello Excel non presenti.');
+  const cell=ref=>{
+   const cells=doc.getElementsByTagNameNS(ns,'c');
+   for(const c of cells)if(c.getAttribute('r')===ref)return c;
+   throw Error('Cella '+ref+' mancante dal modello originale.');
+  };
+  const set=(ref,value,numeric=false)=>{
+   const c=cell(ref);
+   for(const child of [...c.childNodes])if(['v','is','f'].includes(child.localName))c.removeChild(child);
+   if(value===null||value===undefined||value===''){c.removeAttribute('t');return;}
+   if(numeric){
+    c.removeAttribute('t');
+    const v=doc.createElementNS(ns,'v');v.textContent=String(value);c.appendChild(v);
+   }else{
+    c.setAttribute('t','inlineStr');
+    const is=doc.createElementNS(ns,'is'),t=doc.createElementNS(ns,'t');
+    t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');
+    t.textContent=String(value);is.appendChild(t);c.appendChild(is);
+   }
+  };
+  const monthNames=['GENNAIO','FEBBRAIO','MARZO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE'];
+  const yy=Number(ym.slice(0,4)),mm=Number(ym.slice(5,7));
+  if(!Number.isInteger(yy)||mm<1||mm>12)throw Error('Mese non valido');
+  set('I1','Impianto: NUCLEO T.E. '+scope.toLocaleUpperCase('it'));
+  set('L1','MESE DI: '+monthNames[mm-1]+' '+yy);
+  const cols='ABCDEFGHIJKLM';
+  for(let row=9;row<=22;row++){
+   const values=rows[row-9]||[];
+   cols.split('').forEach((col,i)=>set(col+row,values[i],i===11&&values[i]!==undefined&&values[i]!==''));
+  }
+  zip.file(sheetPath,new XMLSerializer().serializeToString(doc));
+  return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
  }
-
  // Scarica mansioni superiori con gli stessi filtri usati da RP e straordinari.
  // Nessuna registrazione o indennità viene modificata dall'esportazione.
  const downloadBtn=document.createElement('button');
@@ -143,7 +168,7 @@
   for(const g of groups.values()){
    const key=g.nucleus+'|'+g.ym;if(!output.has(key))output.set(key,{nucleus:g.nucleus,ym:g.ym,rows:[],warnings:0});
    const pack=output.get(key),first=split(g.person),sub=split(byCid(g.replacement.replacementCid)||{displayName:g.replacement.replacementName});
-   pack.rows.push([first.surname,first.name,String(g.person.id),g.person.nucleus||'',g.replacement.actingRole||'',sub.surname,sub.name,String(g.replacement.replacementCid||''),g.replacement.replacementNucleus||'',g.replacement.replacementRole||'',g.replacement.motive||'',g.dates.size,[...g.dates].sort().map(d=>Number(d.slice(8))).join(', ')]);
+   pack.rows.push([first.surname,first.name,String(g.person.id),g.person.nucleus||'',g.replacement.actingRole||g.person.qualification||'',sub.surname,sub.name,String(g.replacement.replacementCid||''),g.replacement.replacementNucleus||'',g.replacement.replacementRole||'',g.replacement.motive||'',g.dates.size,[...g.dates].sort().map(d=>Number(d.slice(8))).join(', ')]);
    pack.warnings+=g.warnings;
   }
   return [...output.values()].sort((a,b)=>a.ym.localeCompare(b.ym)||a.nucleus.localeCompare(b.nucleus));
@@ -162,8 +187,12 @@
   try{
    const files=[];
    for(const g of groups){
-    const file=await xlsx(g.rows,g.nucleus,g.ym,g.warnings),name='MANSIONI_SUPERIORI_'+g.nucleus.replace(/[^\w-]/g,'_')+'_'+g.ym+'.xlsx';
-    files.push({name,blob:file});
+    for(let offset=0;offset<g.rows.length;offset+=14){
+      const page=Math.floor(offset/14)+1;
+      const file=await xlsx(g.rows.slice(offset,offset+14),g.nucleus,g.ym,g.warnings);
+      const name='MANSIONI_SUPERIORI_'+g.nucleus.replace(/[^\w-]/g,'_')+'_'+g.ym+(g.rows.length>14?'_P'+page:'')+'.xlsx';
+      files.push({name,blob:file});
+    }
    }
    if(files.length===1)await saveBlob(files[0].blob,files[0].name);
    else {
