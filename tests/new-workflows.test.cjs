@@ -132,6 +132,7 @@ test('Mansione superiore mantiene la voce nelle competenze e il sostituto',async
  const {browser,p}=await page(html,state);
  try{
   await p.context().setDefaultTimeout(7000);
+  await p.addScriptTag({path:script('ms-original-template.js')});
   await p.addScriptTag({path:script('mansioni-superiori-ui.js')});
   await p.getByRole('button',{name:'Mansioni superiori'}).click();
   const form=p.locator('#umteSuperiorDialog form');
@@ -157,9 +158,15 @@ test('Mansione superiore mantiene la voce nelle competenze e il sostituto',async
   const download=await request;
   assert.match(download.suggestedFilename(),/MANSIONI_SUPERIORI_Arona_2026-11.xlsx/);
   const zipped=await JSZip.loadAsync(fs.readFileSync(await download.path()));
-  const xml=await zipped.file('xl/worksheets/sheet1.xml').async('string');
-  assert.match(xml,/RIEPILOGO UTILIZZAZIONE IN MANSIONI DI LIVELLO SUPERIORE/);
+  const xml=await zipped.file('xl/worksheets/sheet2.xml').async('string');
+  const strings=await zipped.file('xl/sharedStrings.xml').async('string');
+  assert.match(strings,/RIEPILOGO UTILIZZAZIONE IN MANSIONI DI LIVELLO SUPERIORE/);
+  assert.match(strings,/IL CAPO IMPIANTO\/CAPO REPARTO/);
+  assert.match(xml,/Impianto: NUCLEO T.E. ARONA/);
+  assert.match(xml,/MESE DI: NOVEMBRE 2026/);
   assert.match(xml,/Capo Tecnico/);
   assert.match(xml,/FERIE/);
+  assert.ok(zipped.file('xl/media/image.png'),'Il logo originale del modello deve rimanere');
+  assert.ok(zipped.file('xl/worksheets/sheet3.xml'),'Il foglio NOTA PER LA COMPILAZIONE deve rimanere');
  }finally{await browser.close();}
 });
