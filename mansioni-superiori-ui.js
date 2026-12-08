@@ -118,6 +118,37 @@
    const values=rows[row-9]||[];
    cols.split('').forEach((col,i)=>set(col+row,values[i],i===11&&values[i]!==undefined&&values[i]!==''));
   }
+  // Ripristina anche le impostazioni A4 orizzontale dell'originale; l'esportazione
+  // iniziale tramite editor Excel aveva mantenuto il logo ma perso questi attributi.
+  const drawing=doc.getElementsByTagNameNS(ns,'drawing')[0];
+  const root=doc.documentElement;
+  function beforeDrawing(tag,attrs={},text=null){
+   let node=doc.getElementsByTagNameNS(ns,tag)[0];
+   if(!node){node=doc.createElementNS(ns,tag);root.insertBefore(node,drawing||null);}
+   for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+   if(text!==null)node.textContent=text;
+   return node;
+  }
+  let sheetPr=doc.getElementsByTagNameNS(ns,'sheetPr')[0];
+  if(!sheetPr){
+   sheetPr=doc.createElementNS(ns,'sheetPr');
+   root.insertBefore(sheetPr,root.firstElementChild);
+  }
+  let pageSetUpPr=sheetPr.getElementsByTagNameNS(ns,'pageSetUpPr')[0];
+  if(!pageSetUpPr){pageSetUpPr=doc.createElementNS(ns,'pageSetUpPr');sheetPr.appendChild(pageSetUpPr);}
+  pageSetUpPr.setAttribute('fitToPage','1');
+  beforeDrawing('printOptions',{horizontalCentered:'1'});
+  beforeDrawing('pageMargins',{left:'0.15748031496062992',right:'0.07874015748031496',top:'0.43307086614173229',bottom:'0.55118110236220474',header:'0.15748031496062992',footer:'0.19685039370078741'});
+  beforeDrawing('pageSetup',{paperSize:'9',orientation:'landscape',fitToWidth:'1',fitToHeight:'1'});
+  const headerFooter=beforeDrawing('headerFooter',{alignWithMargins:'0'});
+  if(!headerFooter.getElementsByTagNameNS(ns,'oddHeader').length){
+   const header=doc.createElementNS(ns,'oddHeader');header.textContent='&LMOD. SOT. LAV.';headerFooter.appendChild(header);
+  }
+  if(!headerFooter.getElementsByTagNameNS(ns,'oddFooter').length){
+   const footer=doc.createElementNS(ns,'oddFooter');
+   footer.textContent='&C Informazione ad uso interno - Internal use information &R&P';
+   headerFooter.appendChild(footer);
+  }
   zip.file(sheetPath,new XMLSerializer().serializeToString(doc));
   return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
  }
