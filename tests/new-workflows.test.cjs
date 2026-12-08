@@ -166,6 +166,9 @@ test('Mansione superiore mantiene la voce nelle competenze e il sostituto',async
   assert.match(xml,/MESE DI: NOVEMBRE 2026/);
   assert.match(xml,/Capo Tecnico/);
   assert.match(xml,/FERIE/);
+  assert.match(xml,/orientation="landscape"/);
+  assert.match(xml,/paperSize="9"/);
+  assert.match(xml,/MOD\. SOT\. LAV\./);
   assert.ok(zipped.file('xl/media/image.png'),'Il logo originale del modello deve rimanere');
   assert.ok(zipped.file('xl/worksheets/sheet3.xml'),'Il foglio NOTA PER LA COMPILAZIONE deve rimanere');
  }finally{await browser.close();}
