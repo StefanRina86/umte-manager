@@ -1045,6 +1045,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function safetyState(record,asOf=todayLocal){
     const today=parseDate(asOf);today.setHours(0,0,0,0);if(!record.issued||(!record.noExpiry&&!record.expiry))return'incomplete';if(record.expiryUnknown&&!record.expiry)return'incomplete';if(record.noExpiry)return'valid';const expiry=parseDate(record.expiry);expiry.setHours(0,0,0,0);if(expiry<today)return'expired';return(expiry-today)/864e5<=warningDays?'expiring':'valid';
   }
+  window.UMTEScadenzeMotore=Object.freeze({validityState:(v,asOf)=>validityRecordState(v,asOf),safetyState:(r,asOf)=>safetyState(r,asOf),validityPrefixes:v=>validityActivePrefixes(v),validityLabel:v=>window.UMTEQualifications.validity(v).label,safetyLabel:t=>{const d=safetyTypeMap.get(t)||safetyTypeMap.get('other');return window.UMTEQualifications.roleLabel(d.label);},warningDays:()=>warningDays});
   function renderSafety(){
     const nucleus=el('safetyNucleus').value,type=el('safetyCategory').value,status=el('safetyStatus').value,q=el('safetySearch').value.toLowerCase();
     const records=state.safetyRecords.map(record=>({...record,person:personMap.get(String(record.personId)),status:safetyState(record)})).filter(record=>record.person);
