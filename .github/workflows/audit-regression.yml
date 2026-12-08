@@ -18,4 +18,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright jszip
       - run: npx playwright install --with-deps chromium
       - run: node --check centro-notifiche-regole.js && node --check centro-notifiche-ui.js && node --check cloud-bootstrap.js
+      - run: printf '%s\n' tests/*.test.cjs
       - run: node --test tests/*.test.cjs
+        env:
+          UMTE_ROOT: ${{ github.workspace }}
