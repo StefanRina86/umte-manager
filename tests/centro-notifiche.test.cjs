@@ -36,11 +36,11 @@ test('corsi: iscritto, in corso o entro 14 giorni; altri esclusi',()=>{
 });
 test('attività: prossimi due giorni, non bozze, non formazione, solo se assegnato',()=>{
  const data={activities:[
-  {id:'1',title:'Ispezione',date:'2026-12-08',start:'08:30',end:'17:06',people:['111111']},
+  {id:'1',title:'Ispezione',date:'2026-12-08',start:'08:30',end:'17:06',people:['111111'],status:'published'},
   {id:'2',title:'Bozza',date:'2026-12-08',people:['111111'],status:'draft'},
-  {id:'3',title:'Formazione · X',type:'Formazione',date:'2026-12-08',people:['111111']},
+  {id:'3',title:'Formazione · X',type:'Formazione',date:'2026-12-08',people:['111111'],status:'published'},
   {id:'4',title:'Altrui',date:'2026-12-08',people:['222222']},
-  {id:'5',title:'Tra una settimana',date:'2026-12-14',people:['111111']}]};
+  {id:'5',title:'Tra una settimana',date:'2026-12-14',people:['111111'],status:'published'}]};
  assert.deepEqual(rules.build({...base,data}).map(i=>i.title),['Ispezione']);
 });
 test('ferie: esito proprio recente; approvazioni solo con permesso',()=>{
@@ -62,7 +62,7 @@ test('date di calendario inesistenti e record nulli sono ignorati',()=>{
  const ok=rules.build({...base,data,canApprove:true});assert.equal(ok.length,1);assert.equal(ok[0].kind,'approvazioni');
 });
 test('identificativi stabili: stesso input, stessi id, nessun duplicato',()=>{
- const data={activities:[{id:'1',title:'A',date:'2026-12-08',people:['111111']},{id:'1',title:'A',date:'2026-12-08',people:['111111']}]};
+ const data={activities:[{id:'1',title:'A',date:'2026-12-08',people:['111111'],status:'published'},{id:'1',title:'A',date:'2026-12-08',people:['111111'],status:'published'}]};
  const a=rules.build({...base,data}),b=rules.build({...base,data});
  assert.equal(a.length,1);assert.deepEqual(a.map(i=>i.id),b.map(i=>i.id));
 });
@@ -93,8 +93,8 @@ for(const width of [390,1440]){
   const browser=await chromium.launch({headless:true});
   try{
    const {page,errors}=await setup(browser,width,{activities:[
-    {id:'x',title:XSS,date:'__TODAY__',start:'08:00',end:'09:00',people:['111111']},
-    {id:'y',title:'Seconda',date:'__TODAY__',people:['111111']}]});
+    {id:'x',title:XSS,date:'__TODAY__',start:'08:00',end:'09:00',people:['111111'],status:'published'},
+    {id:'y',title:'Seconda',date:'__TODAY__',people:['111111'],status:'published'}]});
    const badge=page.locator('#umteNotifBadge');await badge.waitFor({state:'visible'});
    assert.equal((await badge.innerText()).trim(),'2');
    await page.click('#umteNotifBtn');
@@ -117,7 +117,7 @@ test('UI: "Segna tutte come lette" non nasconde gli avvisi urgenti',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
   const {page,errors}=await setup(browser,390,{medicalAppointments:[{id:'v',personId:'111111',date:'__TODAY__',start:'08:00',end:'09:00'}],
-   activities:[{id:'a',title:'Attività',date:'__TODAY__',people:['111111']}]});
+   activities:[{id:'a',title:'Attività',date:'__TODAY__',people:['111111'],status:'published'}]});
   const badge=page.locator('#umteNotifBadge');await badge.waitFor({state:'visible'});
   assert.equal((await badge.innerText()).trim(),'2');
   await page.click('#umteNotifBtn');await page.click('#umteNotifReadAll');
