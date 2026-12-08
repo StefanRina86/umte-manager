@@ -4,7 +4,7 @@
 (()=>{
  'use strict';
  const api=window.UMTELeave,shared=window.UMTE_SHARED;
- if(!api?.can('competenceCreate'))return;
+ if(!api?.can('competenceCreate')&&!api?.can('archive'))return;
  const state=api.state,me=(api.people()||[]).find(p=>String(p.id)===String(shared?.user?.personId));
  const people=(api.people()||[]).filter(p=>p.active!==false);
  const ownNucleus=shared?.user?.role==='chief'?me?.nucleus:null;
@@ -35,7 +35,7 @@
  const exportButton=document.createElement('button');exportButton.type='button';exportButton.className='button secondary';exportButton.textContent='Esporta riepilogo XLSX';
  const exportStatus=document.createElement('span');exportStatus.style.cssText='display:block;font-size:12px;color:#526b79;margin-top:6px';
  exportArea.append(label('Mese del riepilogo',month),label('Impianto/nucleo',nucleus),exportButton,exportStatus);
- section.append(title,fields,exportArea);dialog.append(section);heading.append(btn);document.body.append(dialog);
+ section.append(title,fields,exportArea);dialog.append(section);if(api.can('competenceCreate'))heading.append(btn);document.body.append(dialog);
  btn.onclick=()=>{date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());month.value=date.value.slice(0,7);status.textContent='';dialog.showModal();};
  const split=p=>{
   const surname=String(p?.surname||'').trim(),name=String(p?.name||'').trim();
@@ -105,12 +105,12 @@
  downloadBtn.setAttribute('data-permission','archive');
  const headingActions=document.querySelector('#competencies .heading-actions');
  const overtimeBtn=document.getElementById('downloadOvertime');
- if(headingActions&&overtimeBtn)overtimeBtn.insertAdjacentElement('afterend',downloadBtn);
+ if(api.can('archive')&&headingActions&&overtimeBtn)overtimeBtn.insertAdjacentElement('afterend',downloadBtn);
  const newStatus=document.createElement('p');
  newStatus.id='umteSuperiorExportStatus';newStatus.setAttribute('role','status');
  newStatus.style.cssText='font-size:12px;color:#405c69;margin:5px 0';
  const toolbar=document.querySelector('#competencies .toolbar');
- if(toolbar)toolbar.insertAdjacentElement('afterend',newStatus);
+ if(api.can('archive')&&toolbar)toolbar.insertAdjacentElement('afterend',newStatus);
  function byCid(cid){return people.find(p=>String(p.id)===String(cid));}
  function superiorRecord(c){
   if(c?.allowances?.superior!==true&&c?.manualContribution?.allowances?.superior!==true&&c?.manualOverride?.allowances?.superior!==true)return null;
