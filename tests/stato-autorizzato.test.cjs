@@ -51,8 +51,8 @@ const edit=(page,key,value)=>page.evaluate(({key,value})=>{
 },{key,value});
 const open=async page=>{await page.click('#umteNotifBtn');await page.locator('#umteNotifPanel').waitFor({state:'visible'});return page.locator('#umteNotifPanel').innerText();};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const LOCAL=[{id:'L1',title:'LOCALE-NON-AUTORIZZATA',date:'__TODAY__',people:['111111']}];
-const SERVER_ACT=[{id:'S1',title:'Attività dal server',date:'__TODAY__',people:['111111']}];
+const LOCAL=[{id:'L1',title:'LOCALE-NON-AUTORIZZATA',date:'__TODAY__',people:['111111'],status:'published'}];
+const SERVER_ACT=[{id:'S1',title:'Attività dal server',date:'__TODAY__',people:['111111'],status:'published'}];
 const mk=(over={})=>({initial:{activities:[],medicalAppointments:[],leaveRequests:[],trainingEvents:[]},
  server:{revision:2,user:{id:'u-111',role:'owner',personId:'111111'},data:{activities:SERVER_ACT,medicalAppointments:[],leaveRequests:[],trainingEvents:[]}},...over});
 async function run(opts,fn){
@@ -93,7 +93,7 @@ for(const mode of ['fail','throw'])
   assert.equal(await page.evaluate(()=>window.__events),0);
   assert.equal(await page.evaluate(()=>document.getElementById('sharedSaveStatus').textContent),'Salvato nell’archivio condiviso');
   assert.equal(await page.evaluate(()=>window.UMTEAuthorizedState.get().revision),1,'ultimo stato autorizzato noto');
-  await edit(page,'activities',[...LOCAL,{id:'L2',title:'x',date:'__TODAY__',people:['111111']}]);await wait(300);
+  await edit(page,'activities',[...LOCAL,{id:'L2',title:'x',date:'__TODAY__',people:['111111'],status:'published'}]);await wait(300);
   assert.equal(await page.evaluate(()=>window.__saves.length),2,'salvataggio non bloccato');
  }));
 
@@ -142,7 +142,7 @@ test('due salvataggi ravvicinati con risposte fuori ordine: vince la più recent
  await page.evaluate(()=>{window.__getMode='slow';});
  await page.evaluate(async()=>{ // prima richiesta lenta con revisione 3, seconda veloce con revisione 4
   window.__server.revision=3;const a=window.UMTEAuthorizedState.refresh();window.__getDelay=10;
-  const snap=window.__server;window.__server={...snap,revision:4,data:{...snap.data,activities:[{id:'S9',title:'Più recente',date:snap.data.activities[0].date,people:['111111']}]}};
+  const snap=window.__server;window.__server={...snap,revision:4,data:{...snap.data,activities:[{id:'S9',title:'Più recente',date:snap.data.activities[0].date,people:['111111'],status:'published'}]}};
   const b=window.UMTEAuthorizedState.refresh();await Promise.all([a,b]);});
  const st=await page.evaluate(()=>window.UMTEAuthorizedState.get());
  assert.equal(st.revision,4);
