@@ -83,6 +83,7 @@ async function setup(browser,width,data){
   window.UMTE_SHARED={user:{personId:'111111',permissions:[]},data:JSON.parse(JSON.stringify(d).replaceAll('__TODAY__',today))};
  },data);
  await page.addScriptTag({path:path.join(root,'centro-notifiche-regole.js')});
+ await page.evaluate(()=>{window.UMTEAuthorizedState={get:()=>window.UMTE_SHARED};});
  await page.addScriptTag({path:path.join(root,'centro-notifiche-ui.js')});
  return {page,errors};
 }
