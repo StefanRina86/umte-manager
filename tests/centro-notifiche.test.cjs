@@ -80,7 +80,7 @@ async function setup(browser,width,data){
  await page.evaluate(d=>{
   window.__clicked=0;for(const id of ['goShifts','goAct'])document.getElementById(id).addEventListener('click',()=>window.__clicked++);
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  window.UMTE_SHARED={user:{personId:'111111',permissions:[]},data:JSON.parse(JSON.stringify(d).replaceAll('__TODAY__',today))};
+  window.UMTE_SHARED={user:{id:'u-111',personId:'111111',permissions:[]},data:JSON.parse(JSON.stringify(d).replaceAll('__TODAY__',today))};
  },data);
  await page.addScriptTag({path:path.join(root,'centro-notifiche-regole.js')});
  await page.evaluate(()=>{window.UMTEAuthorizedState={get:()=>window.UMTE_SHARED};});
@@ -125,6 +125,27 @@ test('UI: "Segna tutte come lette" non nasconde gli avvisi urgenti',async()=>{
   assert.equal(await page.locator('#umteNotifReadAll').count(),0);
   await page.evaluate(()=>{window.UMTE_SHARED.data.medicalAppointments=[];window.UMTENotificheRefresh();});
   assert.equal(await badge.isHidden(),true,'risolta la condizione, l\'urgente scompare');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+test('UI: identità autorizzata e letture isolate al cambio utente',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const {page,errors}=await setup(browser,390,{activities:[
+   {id:'same',title:'Solo A',date:'__TODAY__',people:['111111'],status:'published'},
+   {id:'same',title:'Solo B',date:'__TODAY__',people:['222222'],status:'published'}]});
+  await page.evaluate(()=>{window.__snapshot=structuredClone(window.UMTE_SHARED);window.UMTEAuthorizedState.get=()=>window.__snapshot;window.UMTE_SHARED.user={id:'u-222',personId:'222222'};window.UMTENotificheRefresh();});
+  await page.click('#umteNotifBtn');
+  assert.match(await page.locator('#umteNotifPanel').innerText(),/Solo A/);
+  assert.doesNotMatch(await page.locator('#umteNotifPanel').innerText(),/Solo B/);
+  await page.click('#umteNotifReadAll');
+  assert.equal(await page.locator('#umteNotifBadge').isHidden(),true);
+  await page.evaluate(()=>{window.__snapshot.user={id:'u-222',personId:'222222'};window.UMTENotificheRefresh();});
+  assert.match(await page.locator('#umteNotifPanel').innerText(),/Solo B/);
+  assert.doesNotMatch(await page.locator('#umteNotifPanel').innerText(),/Solo A/);
+  assert.equal(await page.locator('#umteNotifBadge').innerText(),'1');
+  await page.evaluate(()=>{window.__snapshot=null;window.UMTENotificheRefresh();});
+  assert.doesNotMatch(await page.locator('#umteNotifPanel').innerText(),/Solo A|Solo B/);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
