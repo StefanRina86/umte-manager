@@ -9,15 +9,15 @@
 const rules=window.UMTENotifiche;
 if(!window.UMTE_SHARED||!window.UMTE_SHARED.user||!rules||document.getElementById('umteNotifBtn'))return;
 const romeToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const user0=window.UMTE_SHARED.user;
-const storeKey='umte-notifiche-lette:'+String(user0.personId||user0.id||'utente');
+let storeKey='';
+const syncIdentity=user=>{const next=user?.id?'umte-notifiche-lette:'+JSON.stringify([user.id,user.role,user.personId]):'';if(next!==storeKey){mem.clear();storeKey=next;}};
 const hash=t=>{let x=2166136261;for(let i=0;i<t.length;i++){x^=t.charCodeAt(i);x=Math.imul(x,16777619);}return (x>>>0).toString(36);};
 let timer=null,closed=false;
 const mem=new Set(); // copia in memoria: funziona anche se localStorage non è disponibile (navigazione privata, restrizioni)
-const readSet=()=>{const out=new Set(mem);try{const v=JSON.parse(localStorage.getItem(storeKey)||'[]');if(Array.isArray(v))v.forEach(x=>{if(typeof x==='string')out.add(x);});}catch{}return out;};
-const saveSet=s=>{mem.clear();[...s].slice(-300).forEach(x=>mem.add(x));try{localStorage.setItem(storeKey,JSON.stringify([...s].slice(-300)));}catch{}};
-const source=()=>{const a=window.UMTEAuthorizedState;if(a&&typeof a.get==='function'){const st=a.get();return st?st.data:null;}return null;};
-const compute=()=>{try{const data=source();if(!data)return [];return rules.build({data,user:window.UMTE_SHARED&&window.UMTE_SHARED.user,today:romeToday(),
+const readSet=()=>{const out=new Set(mem);if(!storeKey)return out;try{const v=JSON.parse(localStorage.getItem(storeKey)||'[]');if(Array.isArray(v))v.forEach(x=>{if(typeof x==='string')out.add(x);});}catch{}return out;};
+const saveSet=s=>{if(!storeKey)return;mem.clear();[...s].slice(-300).forEach(x=>mem.add(x));try{localStorage.setItem(storeKey,JSON.stringify([...s].slice(-300)));}catch{}};
+const source=()=>{const a=window.UMTEAuthorizedState;if(a&&typeof a.get==='function'){const st=a.get();return st||null;}return null;};
+const compute=()=>{try{const st=source();syncIdentity(st?.user);if(!st?.data||!st.user?.id)return [];return rules.build({data:st.data,user:st.user,today:romeToday(),
  canApprove:typeof window.UMTELeave?.can==='function'?!!window.UMTELeave.can('approve'):undefined});}catch{return [];}};
 const isNew=(it,read)=>it.level==='urgent'||!read.has(hash(it.id));
 
@@ -80,10 +80,10 @@ function render(){
 function open(){render();panel.hidden=false;btn.setAttribute('aria-expanded','true');panel.querySelector('li button, button')?.focus();}
 function close(){panel.hidden=true;btn.setAttribute('aria-expanded','false');}
 btn.addEventListener('click',()=>panel.hidden?open():close());
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){close();btn.focus();}});
-document.addEventListener('click',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!btn.contains(e.target))close();});
+const onKey=e=>{if(e.key==='Escape'&&!panel.hidden){close();btn.focus();}};document.addEventListener('keydown',onKey);
+const onClick=e=>{if(!panel.hidden&&!panel.contains(e.target)&&!btn.contains(e.target))close();};document.addEventListener('click',onClick);
 window.UMTENotificheRefresh=render;
-window.UMTENotificheClear=()=>{closed=true;clearInterval(timer);document.removeEventListener('umte:data-changed',render);document.removeEventListener('visibilitychange',onVisibility);mem.clear();panel.replaceChildren();panel.remove();btn.remove();style.remove();};
+window.UMTENotificheClear=()=>{closed=true;clearInterval(timer);document.removeEventListener('keydown',onKey);document.removeEventListener('click',onClick);document.removeEventListener('umte:data-changed',render);document.removeEventListener('visibilitychange',onVisibility);mem.clear();panel.replaceChildren();panel.remove();btn.remove();style.remove();};
 document.addEventListener('umte:data-changed',render);
 
 function onVisibility(){if(!document.hidden)render();}
