@@ -75,6 +75,7 @@ const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variati
      box().append(reload);
      document.body.dataset.sharedSaveNeedsReload='1';
    }else box().textContent='Salvato nell’archivio condiviso';
+   try{window.UMTEAuthorizedState?.scheduleRefresh(revision);}catch{}
  }catch(e){
    failed=true;showRecovery(e.message);
  }finally{pending--;}
