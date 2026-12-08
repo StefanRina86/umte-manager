@@ -74,7 +74,7 @@ const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variati
      reload.onclick=()=>location.reload();
      box().append(reload);
      document.body.dataset.sharedSaveNeedsReload='1';
-   }else box().textContent='Salvato nell’archivio condiviso';
+   }else {box().textContent='Salvato nell’archivio condiviso';for(const k of Object.keys(patch))shared.data[k]=structuredClone(target[k]);shared.revision=revision;document.dispatchEvent(new CustomEvent('umte:data-changed'));}
  }catch(e){
    failed=true;showRecovery(e.message);
  }finally{pending--;}
