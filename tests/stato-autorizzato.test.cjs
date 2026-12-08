@@ -7,3 +7,5 @@ test('logout invalidates pending response',async()=>{const e=env();const p=e.a.r
 test('changed user hides snapshot',()=>{const e=env();e.w.UMTE_SHARED.user={...e.user,id:'other'};assert.equal(e.a.get(),null);});
 test('out of order responses ignored',async()=>{const e=env();let resolve;e.c.fetch=()=>new Promise(r=>resolve=r);const p=e.a.refresh();e.c.fetch=async()=>({ok:true,json:async()=>({user:e.user,revision:3,data:{}})});await e.a.refresh();resolve({ok:true,json:async()=>({user:e.user,revision:2,data:{}})});await p;assert.equal(e.a.get().revision,3);assert.equal(e.events(),1);});
 test('minimum saved revision enforced',async()=>{const e=env();e.a.scheduleRefresh(3);await e.a.refresh();assert.equal(e.a.get().revision,1);e.a.clear();});
+
+test('stale server revision retries once and accepts higher revision',async()=>{const e=env();let calls=0;e.c.fetch=async()=>({ok:true,json:async()=>({user:e.user,revision:++calls===1?2:4,data:{}})});e.a.scheduleRefresh(3);await new Promise(r=>setTimeout(r,850));assert.equal(calls,2);assert.equal(e.a.get().revision,4);e.a.clear();});
