@@ -1425,11 +1425,11 @@ function renderAll(){renderView();document.dispatchEvent(new Event('umte-render'
   function escapeHtml(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
 
   function setupOptions(){
-    ['shiftNucleus','monthNucleus','peopleNucleus','safetyNucleus','personnelEventNucleus','courseNucleus','activityNucleus','accountingNucleus','reportHistoryNucleus'].forEach(id=>nuclei.forEach(n=>el(id).insertAdjacentHTML('beforeend',`<option>${n}</option>`)));
+    ['shiftNucleus','monthNucleus','peopleNucleus','safetyNucleus','personnelEventNucleus','courseNucleus','activityNucleus','accountingNucleus','reportHistoryNucleus'].forEach(id=>nuclei.forEach(n=>el(id).insertAdjacentHTML('beforeend',`<option>${escapeHtml(n)}</option>`)));
     ['adminPersonNucleus','adminLocationNucleus'].forEach(id=>{el(id).innerHTML=nuclei.map(n=>`<option>${escapeHtml(n)}</option>`).join('');});el('adminTheoreticalNucleus').innerHTML=nuclei.map(n=>`<option>${escapeHtml(n)}</option>`).join('');el('adminJumpNucleus').innerHTML=nuclei.filter(n=>!['UM','PERSONALE A STAFF'].includes(n)).map(n=>`<option>${escapeHtml(n)}</option>`).join('');el('adminOdlNucleus').innerHTML='<option value="">Non associato</option>'+nuclei.map(n=>`<option>${escapeHtml(n)}</option>`).join('');
     const options=source.people.slice().sort((a,b)=>a.displayName.localeCompare(b.displayName)).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.displayName)} · ${p.nucleus}</option>`).join('');
     el('variationPerson').innerHTML=options;el('competencePerson').innerHTML=options;el('safetyPerson').innerHTML=options;el('medicalPerson').innerHTML=options;
-    el('activityHomeNucleus').innerHTML=nuclei.map(n=>`<option>${n}</option>`).join('');
+    el('activityHomeNucleus').innerHTML=nuclei.map(n=>`<option>${escapeHtml(n)}</option>`).join('');
     el('activityHomeNucleus').value=nuclei.find(n=>!['UM','PERSONALE A STAFF'].includes(n))||nuclei[0];updateActivityTeamOptions();updateSupportFilters();updateLocationSuggestions();refreshActivityPeople();
     renderRoleAssignments({});el('diaryMaterialCatalog').innerHTML=diaryMaterialCatalog.map(([code,label])=>`<option value="${escapeHtml(code)} · ${escapeHtml(label)}"></option>`).join('');el('diaryUsedMaterials').addEventListener('change',ev=>{const row=ev.target.closest('[data-material-kind="used"]');if(row&&ev.target.matches('[data-material="code"],[data-material="description"]'))fillDiaryMaterial(row);});
     el('activityDocuments').innerHTML=activityDocumentOptions.map(label=>`<label class="check-option"><input type="checkbox" value="${escapeHtml(label)}"><span>${escapeHtml(label)}</span></label>`).join('');
