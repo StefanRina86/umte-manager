@@ -17,6 +17,17 @@ function build(input){
  for(const r of recs(d.leaveRequests)){if(String(r.personId)!==pid)continue;const when=String((r.status==='approved'?r.approvedAt:r.updatedAt)||'').slice(0,10);const label=({approved:'Richiesta di ferie approvata',rejected:'Richiesta di ferie respinta',changes:'Richiesta di ferie: modifiche richieste'})[r.status];if(typeof label!=='string'||!isDate(when)||when<addDays(today,-7)||when>today)continue;push('ferie',r.id,r.status==='approved'?'info':'warn',when,label,isDate(r.from)&&isDate(r.to)?fmt(r.from)+' – '+fmt(r.to):'','shifts');}
  }
  if(typeof canApprove==='boolean'?canApprove:has(user.permissions,'approve')){const pending=recs(d.leaveRequests).filter(r=>r.status==='submitted');if(pending.length)push('approvazioni',JSON.stringify(pending.map(r=>String(r.id)).sort()),'warn',today,pending.length+' richieste di ferie da verificare','Turni invariati fino alla conferma.','shifts');}
+ if(has(user.permissions,'viewReports')&&has(user.permissions,'diaryEdit')){
+ const activities=new Map(recs(d.activities).map(a=>[String(a.id),a]));
+ for(const r of recs(d.activityDiary)){
+ const a=activities.get(String(r.activityId));
+ if(!a||!isDate(r.date)||(r.anomalyStatus||'open')!=='open'||typeof r.anomalies!=='string'||!r.anomalies.trim())continue;
+ if(/^(?:nessuna(?: anomalia)?|no|n\.?a\.?|[-—]+)$/i.test(r.anomalies.trim()))continue;
+ if(user.role==='chief'&&!has(a.people,pid))continue;
+ if(!['owner','specialist','chief'].includes(user.role))continue;
+ push('anomalia',r.id,'warn',r.date,'Anomalia da verificare',txt(a.title||'Attività')+' · '+fmt(r.date),'reports');
+ }
+ }
  const seen=new Set(),level={urgent:0,warn:1,info:2};return out.filter(i=>!seen.has(i.id)&&seen.add(i.id)).sort((a,b)=>level[a.level]-level[b.level]||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
 }
 return {build,_internal:{isDate,addDays}};
