@@ -1,3 +1,14 @@
+## Ripristino modulistica contabile — 9 dicembre 2026
+
+- **RP NUOVO**, **STRAORDINARI** e **RIEPILOGO MANSIONI SUPERIORI** recuperati dalle versioni storiche già fornite dal CUM e archiviati come file XLSX originali nella tabella Supabase `umte_manager_accounting_templates`.
+- I file **non sono pubblicati nel repository**: `accounting-private-models.js` li legge tramite la sessione Supabase del gestionale e controlli server-side RLS; profili consentiti: owner, specialist, administrative, chief. I profili preposto/viewer non possono leggerli.
+- Il generatore RP utilizza le **13 righe realmente presenti** nel foglio originale (10–22); oltre la capienza crea una seconda pagina, senza perdere registrazioni. Straordinari: 23 righe per foglio.
+- Le impostazioni e gli elementi grafici dei file originali sono conservati durante la compilazione. La produzione è separata per nucleo e mese.
+- Collaudo effettuato: verifica presenza dei tre modelli, lettura autorizzata/negata con RLS, generazione XLSX con dati sintetici per RP e straordinari, controllo sintattico tramite GitHub Actions. Restano da verificare in sessione autenticata reale i download dei tre moduli e la resa in Excel per tutti i nuclei.
+- I template originali includono metadati aziendali: evitare di copiarli in GitHub pubblico, nei log o nei test.
+
+---
+
 ## Stato di rilascio — 10 novembre 2026
 
 UMTE Manager è pubblicato su GitHub Pages, con backend Supabase separato dagli altri moduli RA, Sezionatori e MDO. **La pubblicazione tecnica non equivale all'attivazione di tutti gli account.**
