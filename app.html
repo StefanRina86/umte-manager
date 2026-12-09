@@ -947,7 +947,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     let html='';
     for(const [nucleusName,teams] of byNucleus){
       const memberCount=[...teams.values()].reduce((sum,list)=>sum+list.length,0);
-      html+=`<tr class="nucleus-row"><td colspan="9"><strong>Nucleo ${nucleusName}</strong><span>${teams.size} squadre · ${memberCount} persone visualizzate</span></td></tr>`;
+      html+=`<tr class="nucleus-row"><td colspan="9"><strong>Nucleo ${escapeHtml(nucleusName)}</strong><span>${teams.size} squadre · ${memberCount} persone visualizzate</span></td></tr>`;
       for(const [team,teamMembers] of teams){
         const members=teamMembers.slice().sort(comparePersonnelRows);
         const rotations=[...new Set(members.map(rs=>personMap.get(String(rs[0].personId))?.rotation).filter(Boolean))];
@@ -976,7 +976,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const byNucleus=new Map();rows.forEach(records=>{const first=records[0],team=first.team||'none';if(!byNucleus.has(first.nucleus))byNucleus.set(first.nucleus,new Map());if(!byNucleus.get(first.nucleus).has(team))byNucleus.get(first.nucleus).set(team,[]);byNucleus.get(first.nucleus).get(team).push(records);});
     let html='',columns=monthDays.length+2;
     for(const [nucleusName,teams] of byNucleus){
-      html+=`<tr class="nucleus-row"><td colspan="${columns}"><strong>Nucleo ${nucleusName}</strong><span>${teams.size} squadre · ${[...teams.values()].reduce((sum,members)=>sum+members.length,0)} persone</span></td></tr>`;
+      html+=`<tr class="nucleus-row"><td colspan="${columns}"><strong>Nucleo ${escapeHtml(nucleusName)}</strong><span>${teams.size} squadre · ${[...teams.values()].reduce((sum,members)=>sum+members.length,0)} persone</span></td></tr>`;
       for(const [team,teamMembers] of teams){
         const members=teamMembers.slice().sort(comparePersonnelRows),teamName=team==='none'?'Fuori squadra':`Squadra ${team}`,memberNames=members.map(records=>records[0].displayName).join(' · ');
         html+=`<tr class="team-row"><td class="team-cell monthly-person"><strong>${escapeHtml(teamName)}</strong><span>${escapeHtml(memberNames)}</span></td><td>${members.length} componenti</td>${monthDays.map(day=>{const values=members.map(records=>records.find(record=>record.date===day)?.planned).filter(Boolean);return`<td class="month-day${dayClass(day)}"><span class="team-shift">${values[0]||'—'}</span></td>`;}).join('')}</tr>`;
