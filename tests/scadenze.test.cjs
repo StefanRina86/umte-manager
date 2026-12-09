@@ -170,8 +170,9 @@ test('capo tecnico: i dati senza registrazioni di sicurezza (come filtrati dal s
 
 test('dopo logout/clear lo stato è assente: il cruscotto non mostra dati',{skip:!app},()=>withBrowser(async b=>{
  const {p,errors}=await page(b,{permissions:['viewCompetencies']});
- await p.evaluate(()=>window.UMTEAuthorizedState.clear());
- assert.equal(await p.evaluate(()=>window.UMTECruscottoScadenze.open()),true);
- assert.match(await p.locator('#umteScad').innerText(),/Dati non disponibili/);
+ await p.evaluate(()=>window.UMTECruscottoScadenze.open());
+ await p.evaluate(()=>{window.UMTEAuthorizedState.clear();document.dispatchEvent(new CustomEvent('umte:data-changed'));});
+ assert.equal(await p.evaluate(()=>window.UMTECruscottoScadenze.open()),false);
+ assert.equal(await p.locator('#umteScadOverlay').isVisible(),false);
  assert.equal(await p.locator('#umteScad tbody').count(),0);assert.deepEqual(errors,[]);
 }));
