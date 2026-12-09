@@ -74,8 +74,9 @@
  });
  const xml=s=>String(s??'').replace(/[<>&"'\u0000-\u001f]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]||''));
  async function xlsx(rows,scope,ym,warnings=0){
+  await (window.UMTE_MODEL_READY||Promise.resolve());
   if(typeof JSZip==='undefined')throw Error('Generatore Excel non caricato');
-  const template=window.UMTE_MS_ORIGINAL_TEMPLATE;
+  const template=window.UMTE_TEMPLATES?.superior||window.UMTE_MS_ORIGINAL_TEMPLATE;
   if(!template)throw Error('Modello RFI originale non caricato: aggiorna la pagina.');
   if(rows.length>14)throw Error('Il modulo originale contiene 14 righe: esportazione da suddividere.');
   // Si compila il vero RIEPILOGO originale, preservando stemma RFI, stili, firme,
