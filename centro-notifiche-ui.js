@@ -18,7 +18,7 @@ const readSet=()=>{const out=new Set(mem);if(!storeKey)return out;try{const v=JS
 const saveSet=s=>{if(!storeKey)return;mem.clear();[...s].slice(-300).forEach(x=>mem.add(x));try{localStorage.setItem(storeKey,JSON.stringify([...s].slice(-300)));}catch{}};
 const source=()=>{const a=window.UMTEAuthorizedState;if(a&&typeof a.get==='function'){const st=a.get();return st||null;}return null;};
 const compute=()=>{try{const st=source();syncIdentity(st?.user);if(!st?.data||!st.user?.id)return [];const base=rules.build({data:st.data,user:st.user,today:romeToday(),
- canApprove:typeof window.UMTELeave?.can==='function'?!!window.UMTELeave.can('approve'):undefined});const c=window.UMTECruscottoScadenze,r=window.UMTEScadenze;const extra=c?.isAvailable()&&r? r.notifiche(c.compute(),{asOf:romeToday()}):[];return base.concat(extra).sort((a,b)=>({urgent:0,warn:1,info:2}[a.level]-{urgent:0,warn:1,info:2}[b.level]));}catch{return [];}};
+ canApprove:typeof window.UMTELeave?.can==='function'?!!window.UMTELeave.can('approve'):undefined});const c=window.UMTECruscottoScadenze,r=window.UMTEScadenze;const extra=c?.isAvailable()&&r? r.notifiche(c.compute(),{asOf:romeToday()}):[];return base.concat(extra).sort((a,b)=>({urgent:0,warn:1,info:2}[a.level]-{urgent:0,warn:1,info:2}[b.level])||String(a.date||'').localeCompare(String(b.date||''))||String(a.id).localeCompare(String(b.id)));}catch{return [];}};
 const isNew=(it,read)=>it.level==='urgent'||!read.has(hash(it.id));
 
 const style=document.createElement('style');
@@ -52,12 +52,14 @@ const levelLabel={urgent:'Urgente',warn:'Importante',info:'Informativa'};
 function render(){
  if(closed)return;
  const items=compute(),read=readSet(),fresh=items.filter(i=>isNew(i,read)).length;
- badge.hidden=fresh===0;badge.textContent=fresh>9?'9+':String(fresh);
- btn.setAttribute('aria-label',fresh?`Notifiche: ${fresh} da leggere`:'Notifiche: nessuna novità');
+ const syncFailed=document.body.dataset.sharedSaveFailed==='1',syncReload=document.body.dataset.sharedSaveNeedsReload==='1';
+ const count=fresh+Number(syncFailed||syncReload);badge.hidden=count===0;badge.textContent=count>9?'9+':String(count);
+ btn.setAttribute('aria-label',count?`Notifiche: ${count} da leggere`:'Notifiche: nessuna novità');
  const wasFocus=panel.contains(document.activeElement);
  panel.replaceChildren();
  const h=document.createElement('h2');h.textContent='Notifiche';panel.append(h);
  if(window.UMTECruscottoScadenze?.isAvailable()){const d=document.createElement('button');d.id='umteNotifScad';d.type='button';d.textContent='Apri cruscotto scadenze';d.onclick=()=>{close();window.UMTECruscottoScadenze.open();};panel.append(d);}
+ if(syncFailed||syncReload){const p=document.createElement('p');p.setAttribute('role','status');p.textContent=syncFailed?'Salvataggio online non riuscito. Conserva le modifiche dal messaggio di recupero.':'Aggiorna i dati prima di effettuare nuove modifiche.';panel.append(p);const b=document.createElement('button');b.type='button';b.textContent='Mostra stato salvataggio';b.onclick=()=>{close();document.getElementById('sharedSaveStatus')?.scrollIntoView({block:'center'});};panel.append(b);}
  if(!items.length){const p=document.createElement('p');p.textContent='Nessuna notifica per i prossimi giorni.';panel.append(p);return;}
  const ul=document.createElement('ul');
  for(const it of items){
