@@ -21,6 +21,7 @@ window.UMTECloudApplyEnergyMaintenance=result=>{
  revision=Number(result.revision);
  shared.revision=revision;
  rawSet.call(localStorage,key,JSON.stringify(latest));
+ try{window.UMTEAuthorizedState?.scheduleRefresh(revision);}catch{}
  document.dispatchEvent(new CustomEvent('umte-energy-maintenance-saved',{detail:{changed:result.changed,revision}}));
  return true;
 };
