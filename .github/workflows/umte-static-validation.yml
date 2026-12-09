@@ -22,7 +22,7 @@ jobs:
             node --check "$file"
           done
       - name: Authenticated bootstrap, roles and save regression tests
-        run: node --test tests/bootstrap-render-syntax.test.cjs tests/edge-role-patch.test.cjs tests/cloud-runtime-normalization.test.cjs tests/save-concurrency.test.cjs
+        run: node --test tests/bootstrap-render-syntax.test.cjs tests/edge-role-patch.test.cjs tests/cloud-runtime-normalization.test.cjs tests/save-concurrency.test.cjs tests/accounting-private-models.test.cjs
       - name: Check application and mobile assets
         shell: bash
         run: |
