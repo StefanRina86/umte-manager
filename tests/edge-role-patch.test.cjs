@@ -25,6 +25,14 @@ function fixture(){return {
   {id:'A2',title:'Altra attività',nucleus:'Gallarate',team:'Squadra 2',people:['OP3'],status:'ready',odls:[]}
  ],activityDiary:[],leaveRequests:[],competencies:[],operationalRequests:[],medicalAppointments:[],trainingEvents:[],trainingCompletions:[],courseCatalogOverrides:[],safetyRecords:[],auditLog:[]};}
 const user=(role,id='T1',person_id='OP1')=>({role,user_id:id,person_id,name:'Profilo prova',email:'prova@example.invalid'});
+test('le scadenze VI.ME. sono inviate soltanto al CUM',()=>{
+ const data=fixture();
+ data.medicalDeadlines=[{personId:'OP1',kind:'quota',due:'2027-01-19'}];
+ for(const role of Object.keys(permissions)){
+  const visible=visibleState(data,user(role));
+  assert.equal(Object.hasOwn(visible,'medicalDeadlines'),role==='owner');
+ }
+});
 test('il CT riceve sedi attive e ODL aperti del suo nucleo senza campi amministrativi',()=>{
  const data=fixture();
  const sites=[{code:'LO0001',nucleus:'Arona',label:'Sede A'},{code:'LO0002',nucleus:'Gallarate',label:'Sede B'},{code:'TR0003',nucleus:'Arona',active:false}];
