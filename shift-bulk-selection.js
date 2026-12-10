@@ -119,11 +119,21 @@
  }
  function updatePreview(){
   const targets=targetList(),shift=normalize(code.value);if(!targets.length||!shift){preview.textContent='Seleziona almeno una giornata e un turno.';return null;}
-  const blocked=linkedErrors(targets);errors.hidden=!blocked.length;errors.innerHTML=blocked.length?`<strong>Operazione bloccata</strong><ul>${blocked.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:'';
-  if(blocked.length){preview.className='bulk-shift-preview red';preview.textContent='Rimuovi dalla selezione le giornate gestite da eventi o ferie confermate.';return null;}
+  const isCongedoReperibile=shift==='CR';
+  start.disabled=end.disabled=isCongedoReperibile;
+  if(isCongedoReperibile)start.value=end.value='';
+  const blocked=linkedErrors(targets);
+  if(isCongedoReperibile&&!blocked.length){
+   for(const target of targets){
+    const issue=api.congedoReperibilitaIssue(target.personId,target.date);
+    if(issue)blocked.push(`${personName(target.personId)} · ${target.date}: ${issue}`);
+   }
+  }
+  errors.hidden=!blocked.length;errors.innerHTML=blocked.length?`<strong>Operazione bloccata</strong><ul>${blocked.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`:'';
+  if(blocked.length){preview.className='bulk-shift-preview red';preview.textContent='Controlla le giornate indicate e aggiorna la selezione.';return null;}
   const batch=buildBatch(targets,shift,start.value,end.value,reason.value.trim()),red=batch.evaluations.filter(item=>item.result.level==='red').length,amber=batch.evaluations.filter(item=>item.result.level==='amber').length;
   preview.className='bulk-shift-preview '+(red?'red':amber?'amber':'');
-  preview.innerHTML=`<strong>${targets.length} giornate → ${escapeHtml(shift)}</strong><br>${batch.draft.length} variazioni saranno registrate${batch.removed?' · '+batch.removed+' giornate torneranno al valore effettivo di base':''}.${red||amber?`<br>${red} controlli critici · ${amber} avvisi: il salvataggio resta consentito come nella modifica singola.`:'<br>Controlli automatici senza avvisi.'}`;
+  preview.innerHTML=`<strong>${targets.length} giornate → ${escapeHtml(shift)}</strong><br>${batch.draft.length} variazioni saranno registrate${batch.removed?' · '+batch.removed+' giornate torneranno al valore effettivo di base':''}.${red||amber?`<br>${red} controlli critici · ${amber} avvisi: il salvataggio resta consentito come nella modifica singola.`:isCongedoReperibile?'<br>La reperibilità resta attiva nelle giornate di congedo.':'<br>Controlli automatici senza avvisi.'}`;
   return batch;
  }
  function openDialog(){

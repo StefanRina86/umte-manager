@@ -231,6 +231,8 @@ test('Corso non iscrive lavoratore in congedo o malattia, ma ammette RGLS per co
  data.leaveRequests=[];
  data.variations=[{id:'V1',personId:'OP1',date:'2026-11-27',shift:'MM'}];
  assert.throws(()=>applyPatch(data,{trainingEvents:[course]},owner),/assenza prevista/);
+ data.variations=[{id:'V1',personId:'OP1',date:'2026-11-27',shift:'CR'}];
+ assert.throws(()=>applyPatch(data,{trainingEvents:[course]},owner),/assenza prevista/);
  data.variations=[{id:'V1',personId:'OP1',date:'2026-11-27',shift:'RGLS'}];
  assert.equal(applyPatch(data,{trainingEvents:[course]},owner).trainingEvents.length,1);
 });

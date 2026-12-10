@@ -3,7 +3,8 @@
   'use strict';
   const rest=new Set(['RISE','RGLS','RGLSR','R','RIP','RS','RF','FEST']);
   const duty=new Set(['P','MIR','M1']);
-  const absent=new Set(['C','F','FER','MM','MF','MA','ASP','AP','CS','CP']);
+  const congedo=new Set(['C','CR']);
+  const absent=new Set([...congedo,'F','FER','MM','MF','MA','ASP','AP','CS','CP']);
   const code=v=>String(v||'').trim().toUpperCase();
   function days(from,to){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(from||'')||!/^\d{4}-\d{2}-\d{2}$/.test(to||'')||to<from)return[];
@@ -40,12 +41,12 @@
       const err=m=>{row.issues.push(m);errors.push(date+': '+m);};
       if(!r||!planned){err('Turno teorico assente: caricare o configurare il turno prima della conferma.');continue;}
       if(rest.has(planned)||rest.has(effective)){row.skipped=true;continue;}
-      if(effective==='C'&&r.sourceLeaveId!==request.id){err('Congedo già presente: la giornata non viene sovrascritta.');continue;}
+      if(congedo.has(effective)&&r.sourceLeaveId!==request.id){err('Congedo già presente: la giornata non viene sovrascritta.');continue;}
       if(absent.has(effective)&&!(effective==='C'&&r.sourceLeaveId===request.id)){err('Presente un’altra assenza o un corso ('+effective+').');continue;}
       row.apply=true;
       if(requests.some(x=>String(x.personId)===String(person.id)&&x.from<=date&&x.to>=date&&['submitted','approved'].includes(x.status)))err('Esiste già una richiesta attiva per questa persona.');
       const members=ctx.people.filter(p=>memberIds.has(String(p.id)));
-      const holidayCount=members.filter(p=>String(p.id)!==String(person.id)&&code(ctx.record(p.id,date)?.effective)==='C').length+1;
+      const holidayCount=members.filter(p=>String(p.id)!==String(person.id)&&congedo.has(code(ctx.record(p.id,date)?.effective))).length+1;
       if(limit!==null&&holidayCount>limit)err(`Superato il limite di ${limit} in ferie nella squadra da ${size}.`);
       const pending=members.filter(p=>String(p.id)!==String(person.id)&&pendingAt(p.id,date)).length;
       if(pending&&limit!==null&&holidayCount+pending>limit)warnings.push(date+': sovrapposizione con altre richieste ancora da confermare.');

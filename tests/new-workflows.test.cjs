@@ -26,17 +26,18 @@ const people=[
  {id:'OP2',displayName:'Operatore Due',name:'Due',surname:'Operatore',nucleus:'Arona',team:'1',active:true},
  {id:'OP3',displayName:'Operatore Tre',name:'Tre',surname:'Operatore',nucleus:'Gallarate',team:'2',active:true}
 ];
-test('Selettore corsi esclude congedo e malattia e conserva disponibilita RGLS',async()=>{
- const html='<div id="courseDialog"><input id="courseStartDate" type="date" value="2026-11-27"><input id="courseEndDate" type="date" value="2026-11-27"><input id="courseNucleus"><input id="coursePersonSearch"><div id="coursePeoplePicker"><label><input type="checkbox" value="OP1">Uno</label><label><input type="checkbox" value="OP2">Due</label><label><input type="checkbox" value="OP3">Tre</label></div></div>';
+test('Selettore corsi esclude congedo, CR e malattia e conserva disponibilita RGLS',async()=>{
+ const html='<div id="courseDialog"><input id="courseStartDate" type="date" value="2026-11-27"><input id="courseEndDate" type="date" value="2026-11-27"><input id="courseNucleus"><input id="coursePersonSearch"><div id="coursePeoplePicker"><label><input type="checkbox" value="OP1">Uno</label><label><input type="checkbox" value="OP2">Due</label><label><input type="checkbox" value="OP3">Tre</label><label><input type="checkbox" value="OP4">Quattro</label></div></div>';
  const state={peopleRecords:people,leaveRequests:[{personId:'OP2',from:'2026-11-27',to:'2026-11-27',status:'approved'}],
-  variations:[{personId:'OP3',date:'2026-11-27',shift:'MM'}],trainingEvents:[],medicalAppointments:[]};
+  variations:[{personId:'OP3',date:'2026-11-27',shift:'CR'},{personId:'OP4',date:'2026-11-27',shift:'MM'}],trainingEvents:[],medicalAppointments:[]};
  const {browser,p}=await page(html,state);
  try{
   await p.addScriptTag({path:script('course-availability-ui.js')});
-  await p.waitForFunction(()=>document.querySelectorAll('#coursePeoplePicker input:disabled').length===2);
+  await p.waitForFunction(()=>document.querySelectorAll('#coursePeoplePicker input:disabled').length===3);
   assert.equal(await p.locator('input[value="OP1"]').isDisabled(),false);
   assert.equal(await p.locator('input[value="OP2"]').isDisabled(),true);
   assert.equal(await p.locator('input[value="OP3"]').isDisabled(),true);
+  assert.equal(await p.locator('input[value="OP4"]').isDisabled(),true);
   assert.match(await p.locator('#coursePeoplePicker').innerText(),/Non disponibile/);
  }finally{await browser.close();}
 });

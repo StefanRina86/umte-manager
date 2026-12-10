@@ -176,7 +176,7 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
  if(key==='trainingEvents'){
   if(!perms.includes('schedulePeopleEvents'))throw Error('Pianificazione corsi non autorizzata');
   if(!Array.isArray(value))throw Error('Elenco corsi non valido');
-  const closed=new Set(['approved','confirmed','accepted']),absent=new Set(['C','MM','INF','ASP','AS','CP','CS','H','PS','PM','PL','PF','RFS','AG','AR','DS']);
+  const closed=new Set(['approved','confirmed','accepted']),absent=new Set(['C','CR','MM','INF','ASP','AS','CP','CS','H','PS','PM','PL','PF','RFS','AG','AR','DS']);
   const unavailable=(pid,day,event)=>{
    const leave=(data.leaveRequests||[]).find(r=>sid(r.personId)===pid&&r.from<=day&&r.to>=day&&closed.has(String(r.status||'').toLowerCase()));
    if(leave)return 'congedo confermato';

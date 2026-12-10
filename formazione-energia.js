@@ -47,7 +47,7 @@
     if(draft.end<=draft.start)return'L’ora finale del corso deve essere successiva a quella iniziale.';
     for(const pid of draft.personIds)for(const date of R.days(draft.startDate,draft.endDate)){
       const v=s.variations.find(v=>String(v.personId)===String(pid)&&v.date===date);if(v?.sourceLeaveId)return`${name(pid)}: ferie confermate il ${date}; risolverle prima di iscrivere al corso.`;
-      if(['C','MM','ASP','AP','MA','CS','CP'].includes(api.record(pid,date)?.effective))return`${name(pid)}: assenza già registrata il ${date}; risolverla prima di iscrivere al corso.`;
+      if(['C','CR','MM','ASP','AP','MA','CS','CP'].includes(api.record(pid,date)?.effective))return`${name(pid)}: assenza già registrata il ${date}; risolverla prima di iscrivere al corso.`;
       if(s.medicalAppointments.some(m=>String(m.personId)===String(pid)&&m.date===date&&m.start<draft.end&&m.end>draft.start))return`${name(pid)}: visita sanitaria sovrapposta al corso il ${date}.`;
       if(s.trainingEvents.some(c=>c.id!==draft.id&&(c.personIds||[]).map(String).includes(String(pid))&&date>=c.startDate&&date<=c.endDate))return`${name(pid)}: un altro corso è già programmato il ${date}.`;
     }

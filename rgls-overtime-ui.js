@@ -64,7 +64,7 @@ function registerVariationOvertime(){
   const pid=String($('variationPerson')?.value||''),date=$('variationDate')?.value,
     shift=String($('variationShift')?.value||'').toUpperCase();
   if(!pid||!date||String(api.record?.(pid,date)?.planned||'').toUpperCase()!=='RGLS')return;
-  const absence=new Set(['RGLS','RISE','RGLSR','FE','C','MM','MF0','AS','ASP','CP','CS','H','PF','PS','PL','RFS']);
+  const absence=new Set(['RGLS','RISE','RGLSR','FE','C','CR','MM','MF0','AS','ASP','CP','CS','H','PF','PS','PL','RFS']);
   if(absence.has(shift))return;
   const start=$('variationActualStart')?.value,end=$('variationActualEnd')?.value,calc=calculate(start,end);
   if(!calc){e.preventDefault();e.stopImmediatePropagation();alert('Turno lavorato su RGLS: indica ingresso e uscita effettivi. Tutte le ore nette sono straordinario.');return;}

@@ -38,7 +38,7 @@ test('la stampa mensile usa la palette della griglia per teorico ed effettivo',a
         ['2026-11-02','P','FE'],['2026-11-03','MIR'],['2026-11-04','M1'],
         ['2026-11-05','RGLSR'],['2026-11-06','RISE'],['2026-11-07','RGLS'],
         ['2026-11-08','M','FE'],['2026-11-09','M'],
-        ['2026-11-10','M','P'],['2026-11-30','M','N'],['2026-12-01','P']
+        ['2026-11-10','M','P'],['2026-11-11','P','CR'],['2026-11-30','M','N'],['2026-12-01','P']
       ];
       const source={shifts:shifts.map(([date,planned,effective=planned])=>({
         date,planned,effective,nucleus:'Nucleo prova',team:'1',personId:'P1',displayName:'Persona Uno',qualification:'Tecnico'
@@ -73,7 +73,7 @@ test('la stampa mensile usa la palette della griglia per teorico ed effettivo',a
       ['FE',festiveStandby,'solid'],['MIR',standby,'none'],['M1',standby,'none'],
       ['RGLSR',standby,'none'],['RISE',rise,'none'],['RGLS',rgls,'none'],
       ['FE',absence,'solid'],['M',work,'none'],['P',standby,'solid'],
-      ['N',work,'solid'],['P',standby,'none']
+      ['CR',standby,'solid'],['N',work,'solid'],['P',standby,'none']
     ]);
     assert.ok(cells.every(cell=>cell.adjust==='exact'));
     assert.equal(await popup.locator('.legend .print-shift-changed').count(),1);
@@ -83,7 +83,7 @@ test('la stampa mensile usa la palette della griglia per teorico ed effettivo',a
     const theoretical=await print(false);
     assert.deepEqual(theoretical.cells.map(({code,bg})=>[code,bg]),[
       ['P',standby],['MIR',standby],['M1',standby],['RGLSR',standby],['RISE',rise],
-      ['RGLS',rgls],['M',work],['M',work],['M',work],['M',work],['P',standby]
+      ['RGLS',rgls],['M',work],['M',work],['M',work],['P',standby],['M',work],['P',standby]
     ]);
     assert.equal(await theoretical.popup.locator('.print-shift-changed').count(),0);
     await theoretical.popup.close();

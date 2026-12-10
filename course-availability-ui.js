@@ -5,7 +5,7 @@
  'use strict';
  const api=window.UMTELeave,shared=window.UMTE_SHARED;
  if(!api||!shared?.user?.permissions?.includes('schedulePeopleEvents'))return;
- const state=api.state,absent=new Set(['C','MM','INF','AS','ASP','CP','CS','H','PS','PM','PL','PF','RFS','AG','AR','DS']);
+ const state=api.state,absent=new Set(['C','CR','MM','INF','AS','ASP','CP','CS','H','PS','PM','PL','PF','RFS','AG','AR','DS']);
  const $=id=>document.getElementById(id),host=$('coursePeoplePicker');
  if(!host)return;
  const fmt=d=>String(d||'').slice(0,10);
