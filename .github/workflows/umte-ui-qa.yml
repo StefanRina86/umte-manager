@@ -91,6 +91,12 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=spec tests/shift-bulk-selection.test.cjs 2>&1 | tee "${RUNNER_TEMP}/umte-shift-bulk-test-log.txt"
+      - name: Verify shift colors in monthly print and PDF
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --test-reporter=spec tests/monthly-print-colors.test.cjs 2>&1 | tee "${RUNNER_TEMP}/umte-monthly-print-test-log.txt"
       - name: Check role-specific saves and offline recovery
         if: always()
         shell: bash

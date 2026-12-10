@@ -69,10 +69,18 @@
 .people-event-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}.people-event-summary article{background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:11px;padding:15px 17px}.people-event-summary article.green{border-top-color:var(--green)}.people-event-summary article.amber{border-top-color:var(--amber)}.people-event-summary article.red{border-top-color:var(--red)}.people-event-summary span{display:block;color:var(--muted);font-size:.78rem}.people-event-summary strong{display:block;font-size:1.55rem;margin-top:4px}.event-kind{display:inline-flex;align-items:center;border-radius:7px;padding:5px 8px;font-size:.72rem;font-weight:850;background:#e6f1f7;color:#145d88}.event-kind.medical{background:#efe8f8;color:#65428b}.event-people-picker{grid-template-columns:repeat(2,1fr);max-height:310px}.event-preview{display:grid;gap:7px;max-height:230px;overflow:auto}.event-preview-row{display:grid;grid-template-columns:minmax(190px,1.3fr) 105px minmax(180px,1fr);gap:10px;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:.78rem}.event-preview-row strong,.event-preview-row span{display:block}.event-preview-row small{color:var(--muted)}.event-preview-row.warning{border-color:#e4b15a;background:#fff9ed}.event-preview-row.danger{border-color:#e6a4aa;background:#fff4f5}.schedule-badges{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;margin-top:3px}.schedule-badge{display:inline-grid;place-items:center;min-width:19px;height:17px;border-radius:5px;padding:0 4px;font-size:.57rem;font-weight:900;background:#dceff7;color:#075b7b}.schedule-badge.medical{background:#eee5f8;color:#67448b}.medical-visibility-note{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:9px;background:#f3edf9;color:#5c4178;font-size:.78rem}.medical-visibility-note strong{white-space:nowrap}.event-person-filter{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.event-person-filter label{display:grid;gap:5px;font-size:.75rem;font-weight:800;color:var(--muted)}.event-person-filter input,.event-person-filter select{border:1px solid #cfdce3;border-radius:8px;padding:9px;background:#fff}.event-actions{display:flex;gap:6px;flex-wrap:wrap}.event-actions button{border:0;border-radius:7px;padding:7px 9px;font-size:.72rem;font-weight:850;cursor:pointer;background:#e6f0f4;color:var(--navy)}.event-actions button.danger{background:#fde9eb;color:var(--red)}
 @media(max-width:900px){.people-event-summary{grid-template-columns:repeat(2,1fr)}.event-preview-row{grid-template-columns:1fr}.event-people-picker{grid-template-columns:1fr}}
 @media(max-width:760px){.people-event-summary{grid-template-columns:1fr 1fr}.event-person-filter{grid-template-columns:1fr}}
-.team-shift.theoretical-work{background:#e0e7ed;color:#344c60}.team-shift.theoretical-standby{background:#d5efdc;color:#226239}.team-shift.theoretical-rise{background:#dceafb;color:#24558c}.team-shift.theoretical-rgls{background:#e9e1f7;color:#674397}.team-shift.theoretical-absence{background:#fbe4e4;color:#963c3c}.team-shift.theoretical-empty{background:transparent;color:var(--muted)}
+.team-shift.theoretical-empty{background:transparent;color:var(--muted)}
 
 #diaryCompetencePeople .umte-person-detail-panel{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;margin:8px 0;padding:10px 12px;border:0;border-radius:10px;background:#eef5f8}#diaryCompetencePeople .umte-person-detail-panel summary{font-size:.78rem;font-weight:800;cursor:pointer;margin-bottom:8px}#diaryCompetencePeople .umte-person-detail-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}#diaryCompetencePeople .umte-person-detail-field{display:flex!important;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;min-width:0;min-height:0;padding:0;border:0;font-size:.72rem;font-weight:800;color:var(--muted)}#diaryCompetencePeople .umte-person-detail-field input:not([type=checkbox]),#diaryCompetencePeople .umte-person-detail-field select{display:block;width:100%;min-width:0;height:36px;min-height:36px;box-sizing:border-box;margin:0;padding:6px 8px;border:1px solid #cbd9e0;border-radius:7px;background:white;font:inherit;color:var(--ink)}#diaryCompetencePeople .umte-person-detail-field input[type=checkbox]{width:18px;height:18px;margin:8px 0;align-self:flex-start} @media(max-width:760px){#diaryCompetencePeople .umte-person-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.shift-code.festive-standby{background:#d9f3e4!important;color:#17633b!important;border-color:#8bc9a6!important;font-weight:800}</style>
+</style>
+<style id="shiftPalette">
+.team-shift.theoretical-work,.print-shift.theoretical-work{background:#e0e7ed;color:#344c60}
+.team-shift.theoretical-standby,.print-shift.theoretical-standby{background:#d5efdc;color:#226239}
+.team-shift.theoretical-rise,.print-shift.theoretical-rise{background:#dceafb;color:#24558c}
+.team-shift.theoretical-rgls,.print-shift.theoretical-rgls{background:#e9e1f7;color:#674397}
+.team-shift.theoretical-absence,.print-shift.theoretical-absence{background:#fbe4e4;color:#963c3c}
+.shift-code.festive-standby,.print-shift.festive-standby{background:#d9f3e4!important;color:#17633b!important;border-color:#8bc9a6!important;font-weight:800}
+</style>
 <style>
 .toolbar{flex-wrap:wrap}.toolbar>label{min-width:135px;flex:1 1 150px}.toolbar input,.toolbar select{min-width:0;width:100%}.toolbar>.week-control{flex:0 1 230px;min-width:215px}.toolbar>.status-key{flex:1 0 100%;margin:0;padding-top:4px;line-height:1.5}.activity-toolbar>.week-publication{flex:1 0 100%;margin:0}.toolbar>label:only-child{flex:0 1 220px}.resource-summary .table-wrap{overflow-x:auto}
 .day-modal{width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px}.day-summary{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:10px}.day-stat{display:grid;gap:6px;align-content:start;min-width:0}.day-stat small,.day-contacts small{display:block;color:var(--muted);font-size:.75rem}.day-stat b{font-size:.95rem;color:var(--navy)}.day-contacts{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:10px;padding:14px}.day-contacts>div{min-width:0;display:grid;gap:7px}.day-contacts a{color:#126496;text-decoration:none;overflow-wrap:anywhere}.day-contacts .cell-meta{margin:0;font-size:.9rem}.day-contacts .person-contact-line{font-size:.95rem;font-weight:700}.day-contacts button{flex-shrink:0;padding:9px 12px}.day-events{grid-column:1/-1;padding:12px;background:#ecf7f6;border-radius:8px;overflow-wrap:anywhere;font-size:.85rem}.day-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-summary{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}.resource-summary>summary{font-weight:800;cursor:pointer;color:var(--navy)}.resource-summary p{font-size:.8rem;color:var(--muted);line-height:1.5;max-width:95ch}.resource-summary table{width:100%;font-size:.8rem}.resource-summary th,.resource-summary td{padding:9px 10px}.activity-shift-row.red{border-left:4px solid #b33243;background:#fff4f4}.activity-shift-row.amber{border-left:4px solid #bd861a}.activity-shift-row.red>div:last-child small{color:#a22738;font-weight:800}
@@ -937,10 +945,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function editableDayCell(record,className,mode='code'){
     if(!record)return`<td class="${className}"></td>`;if(!shiftIndexesReady)prepareShiftIndexes();const off=!workCodes.has(record.effective),changed=shiftCodesDiffer(record.planned,record.effective),count=competenceCountIndex.get(`${record.personId}|${record.date}`)||0;
     const explanation=changed?`Variazione: teorico ${record.planned||'—'}, effettivo ${record.effective||'—'}${record.reason?' · Motivo: '+escapeHtml(record.reason):''}`:`Uguale al teorico: ${record.planned||'—'}`;
-    let content;if(mode==='team'&&!changed)content='<span class="same-team">come squadra</span>';else if(mode==='month'&&!changed)content='<span class="same-team">·</span>';else content=`<span class="shift-code ${changed?'changed':''} ${off?'off':''} ${record.effective==='FE'&&['P','MIR','M1','RGLSR'].includes(normalizedShiftCode(record.planned))?'festive-standby':''}" title="${explanation}">${record.effective||'—'}</span>${changed&&mode==='team'?`<span class="exception-note">da ${record.planned||'—'}</span>`:''}`;
+    let content;if(mode==='team'&&!changed)content='<span class="same-team">come squadra</span>';else if(mode==='month'&&!changed)content='<span class="same-team">·</span>';else content=`<span class="shift-code ${changed?'changed':''} ${off?'off':''} ${isFestiveStandby(record.effective,record.planned)?'festive-standby':''}" title="${explanation}">${record.effective||'—'}</span>${changed&&mode==='team'?`<span class="exception-note">da ${record.planned||'—'}</span>`:''}`;
     return`<td class="${className} editable-day" data-day-person="${escapeHtml(record.personId)}" data-day-date="${escapeHtml(record.date)}" title="Apri la giornata">${content}${count?`<span class="competence-badge" title="${count} competenze registrate">€${count}</span>`:''}${personnelEventBadges(record.personId,record.date)}${record.importIssue?'<span class="schedule-badge import-warning" title="'+escapeHtml(record.importIssue)+'">?</span>':''}</td>`;
   }
-  function theoreticalShiftChip(code){const c=normalizedShiftCode(code),kind=['P','MIR','M1','RGLSR'].includes(c)?'standby':c==='RISE'?'rise':c==='RGLS'?'rgls':workCodes.has(c)?'work':c&&c!=='—'?'absence':'empty';return `<span class="team-shift theoretical-${kind}">${escapeHtml(c||'—')}</span>`;}
+  function isStandbyShift(code){return ['P','MIR','M1','RGLSR'].includes(normalizedShiftCode(code));}
+  function isFestiveStandby(code,planned){return normalizedShiftCode(code)==='FE'&&isStandbyShift(planned);}
+  function shiftColorKind(code){
+    if(isStandbyShift(code))return 'standby';
+    if(code==='RISE')return 'rise';
+    if(code==='RGLS')return 'rgls';
+    if(workCodes.has(code))return 'work';
+    return code&&code!=='—'?'absence':'empty';
+  }
+  function theoreticalShiftChip(code){
+    const value=normalizedShiftCode(code);
+    return `<span class="team-shift theoretical-${shiftColorKind(value)}">${escapeHtml(value||'—')}</span>`;
+  }
   function renderShiftTable(){
     prepareShiftIndexes();
     const nucleus=el('shiftNucleus').value,teamFilter=el('shiftTeam').value,view=el('shiftView').value,q=el('shiftSearch').value.toLowerCase();
@@ -1083,12 +1103,111 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     dialog.onchange=update;dialog.onclick=e=>{const all=e.target.closest('[data-print-all]');if(all){dialog.querySelectorAll('[data-print-team]').forEach(c=>c.checked=all.dataset.printAll==='1');update();}};
     el('monthlyPrintCancel').onclick=()=>dialog.close();el('monthlyPrintConfirm').onclick=()=>{const selected=new Set([...dialog.querySelectorAll('[data-print-team]:checked')].map(c=>c.value));if(!selected.size)return;dialog.close();printMonthlyProgram(selected);};update();dialog.showModal();
   }
-  function printMonthlyProgram(selectedTeams){const month=el('monthPicker').value,nucleus=el('monthNucleus').value,team=el('monthTeam').value,q=el('monthSearch').value.trim().toLowerCase(),showVariations=el('monthPrintVariations').checked,monthStart=weekDates(month+'-01')[0],monthLast=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).toISOString().slice(0,10),monthEnd=weekDates(monthLast)[6],monthDays=allDays.filter(day=>day>=monthStart&&day<=monthEnd);const byPerson=new Map();source.shifts.filter(base=>base.date>=monthStart&&base.date<=monthEnd).forEach(base=>{const record=effectiveRecord(base);if((selectedTeams&&!selectedTeams.has(monthlyPrintKey(record)))||(nucleus&&record.nucleus!==nucleus)||(team&&(record.team||'none')!==team)||(q&&!(record.displayName+' '+record.qualification).toLowerCase().includes(q)))return;if(!byPerson.has(record.personId))byPerson.set(record.personId,[]);byPerson.get(record.personId).push(record);});const rows=[...byPerson.values()].sort((a,b)=>a[0].nucleus.localeCompare(b[0].nucleus)||String(a[0].team||'99').localeCompare(String(b[0].team||'99'),undefined,{numeric:true})||comparePersonnelRows(a,b)),groups=new Map();rows.forEach(records=>{const first=records[0],teamKey=first.team||'none';if(!groups.has(first.nucleus))groups.set(first.nucleus,{nucleus:first.nucleus,teams:new Map()});const group=groups.get(first.nucleus);if(!group.teams.has(teamKey))group.teams.set(teamKey,[]);group.teams.get(teamKey).push(records);});const popup=window.open('','_blank');if(!popup){toast('Consenti i popup per creare il PDF');return;}const absenceCodes=new Set(['C','PF','RFS','AG','CP','DS','H','PS','PM','PL','AR','MM','INF','AS','CS','FE']),restCodes=new Set(['RGLS','RISE','RGLSR']),monthLabel=new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric'}).format(parseDate(`${month}-01`));function nucleusTable(group){const heads=monthDays.map(day=>{const date=parseDate(day),weekend=[0,6].includes(date.getDay());return`<th class="day ${weekend?'weekend':''} ${day.startsWith(month)?'':'outside-month'}"><span>${new Intl.DateTimeFormat('it-IT',{weekday:'short'}).format(date)}</span><b>${date.getDate()}${day.startsWith(month)?'':'/'+(date.getMonth()+1)}</b></th>`;}).join(''),teamRows=[...group.teams.entries()].sort((a,b)=>String(a[0]==='none'?'99':a[0]).localeCompare(String(b[0]==='none'?'99':b[0]),undefined,{numeric:true})).map(([teamKey,records])=>{const teamName=teamKey==='none'?'Personale fuori squadra':teamLabel(teamKey),people=records.map(personRecords=>{const first=personRecords[0];return`<tr><td class="person"><b>${escapeHtml(first.displayName)}</b><small>${escapeHtml(first.qualification)}</small></td>${monthDays.map(day=>{const date=parseDate(day),weekend=[0,6].includes(date.getDay()),record=personRecords.find(item=>item.date===day),value=record?(showVariations?record.effective:record.planned):'',changed=record?.changed&&showVariations,kind=changed?'changed':absenceCodes.has(value)?'absence':restCodes.has(value)?'rest':value?'work':'';return`<td class="${kind} ${weekend?'weekend-cell':''} ${day.startsWith(month)?'':'outside-month'}"><b>${escapeHtml(value||'·')}</b></td>`;}).join('')}</tr>`;}).join('');return`<tr class="team-row"><td colspan="${monthDays.length+1}">${escapeHtml(teamName)}</td></tr>${people}`;}).join('');return`<table><thead><tr><th class="person">Dipendente</th>${heads}</tr></thead><tbody>${teamRows}</tbody></table>`;}const sections=[...groups.values()].map(group=>`<section class="nucleus-sheet"><header><div><span>UM TE1 GALLARATE · PROGRAMMA TURNI MENSILE</span><h1>Nucleo ${escapeHtml(group.nucleus)}</h1></div><strong>${escapeHtml(monthLabel)}</strong></header><p class="mode">${showVariations?'Turni effettivi inclusi · le celle rosse indicano una variazione rispetto al turno teorico':'Solo turno teorico · le variazioni già registrate non sono mostrate'}</p>${nucleusTable(group)}<div class="legend"><b>LEGENDA</b><span><strong>Turni:</strong> M, P, N, MI, MIR, M1</span><span><strong>Riposi:</strong> RGLS, RISE, RGLSR</span><span><strong>Assenze/giustificativi:</strong> C, AG, CP, DS, MM, INF e altre causali</span>${showVariations?'<span><strong>Variazione:</strong> cella rossa = turno effettivo diverso dal teorico</span>':''}</div><footer>Generato ${new Date().toLocaleString('it-IT')}</footer></section>`).join('');popup.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Turni ${escapeHtml(month)}</title><style>@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:8.5px Arial;color:#10293a;background:#fff}.nucleus-sheet{page-break-after:always;min-height:275mm}.nucleus-sheet:last-child{page-break-after:auto}header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid #0b526d;padding-bottom:5px;margin-bottom:4px}header span{font-size:7.5px;font-weight:bold;letter-spacing:1px;color:#55707e}h1{font-size:20px;margin:2px 0 0}header>strong{font-size:15px;text-transform:capitalize;color:#0b526d}.mode{margin:0 0 5px;color:#4d6572;font-size:8.5px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #aebfc8;text-align:center;height:18px;padding:1px}th{background:#e8f0f4}.day span,.day b{display:block}.day span{font-size:6.5px;text-transform:uppercase;color:#506976}.day b{font-size:9px}.person{width:155px;text-align:left;padding-left:6px;background:#fff}.person>b{font-size:8.5px}.person small{display:block;color:#60747f;font-size:6.5px;margin-top:1px}.team-row td{height:17px;text-align:left;padding:3px 6px;background:#0b526d;color:#fff;font-size:9px;font-weight:bold;letter-spacing:.3px}.outside-month{background:#ecf0f4;color:#596b77}.nucleus-sheet th.outside-month,.nucleus-sheet td.outside-month{box-shadow:inset 0 0 0 999px rgba(100,115,125,.12)}.weekend{background:#dedbd4}.weekend-cell{box-shadow:inset 0 0 0 999px rgba(91,103,110,.035)}.work{background:#e7f2f8;color:#074f70}.rest{background:#edf0f2;color:#52636d}.absence{background:#fff0d9;color:#8a5910}.changed{background:#f9dadd;color:#a32335}.legend{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:center;margin-top:6px;padding:5px 7px;border:1px solid #b9c8cf;background:#f6f9fa;font-size:7.5px}.legend>b{color:#0b526d;letter-spacing:.5px}.legend strong{color:#223f4f}footer{text-align:right;margin-top:4px;color:#667a84;font-size:7px}</style><style>
-.toolbar{flex-wrap:wrap}.toolbar>label{min-width:135px;flex:1 1 150px}.toolbar input,.toolbar select{min-width:0;width:100%}.toolbar>.week-control{flex:0 1 230px;min-width:215px}.toolbar>.status-key{flex:1 0 100%;margin:0;padding-top:4px;line-height:1.5}.activity-toolbar>.week-publication{flex:1 0 100%;margin:0}.toolbar>label:only-child{flex:0 1 220px}.resource-summary .table-wrap{overflow-x:auto}
-.day-modal{width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px}.day-summary{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:10px}.day-stat{display:grid;gap:6px;align-content:start;min-width:0}.day-stat small,.day-contacts small{display:block;color:var(--muted);font-size:.75rem}.day-stat b{font-size:.95rem;color:var(--navy)}.day-contacts{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:10px;padding:14px}.day-contacts>div{min-width:0;display:grid;gap:7px}.day-contacts a{color:#126496;text-decoration:none;overflow-wrap:anywhere}.day-contacts .cell-meta{margin:0;font-size:.9rem}.day-contacts .person-contact-line{font-size:.95rem;font-weight:700}.day-contacts button{flex-shrink:0;padding:9px 12px}.day-events{grid-column:1/-1;padding:12px;background:#ecf7f6;border-radius:8px;overflow-wrap:anywhere;font-size:.85rem}.day-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-summary{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}.resource-summary>summary{font-weight:800;cursor:pointer;color:var(--navy)}.resource-summary p{font-size:.8rem;color:var(--muted);line-height:1.5;max-width:95ch}.resource-summary table{width:100%;font-size:.8rem}.resource-summary th,.resource-summary td{padding:9px 10px}.activity-shift-row.red{border-left:4px solid #b33243;background:#fff4f4}.activity-shift-row.amber{border-left:4px solid #bd861a}.activity-shift-row.red>div:last-child small{color:#a22738;font-weight:800}
-@media(max-width:600px){.day-modal{padding:18px}.day-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.day-contacts{align-items:start;flex-direction:column;gap:12px}.day-actions{grid-template-columns:1fr}.day-action{padding:14px}.resource-summary{padding:12px}.resource-summary table{min-width:720px}}
-</style>
-</head><body>${sections||'<p>Nessun turno corrisponde ai filtri selezionati.</p>'}<script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script><\/body><\/html>`);popup.document.close();}
+  function printMonthlyProgram(selectedTeams){
+    const month=el('monthPicker').value,nucleus=el('monthNucleus').value,team=el('monthTeam').value;
+    const q=el('monthSearch').value.trim().toLowerCase(),showVariations=el('monthPrintVariations').checked;
+    const monthStart=weekDates(month+'-01')[0];
+    const monthLast=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).toISOString().slice(0,10);
+    const monthEnd=weekDates(monthLast)[6],monthDays=allDays.filter(day=>day>=monthStart&&day<=monthEnd);
+    const byPerson=new Map();
+    for(const base of source.shifts){
+      if(base.date<monthStart||base.date>monthEnd)continue;
+      const record=effectiveRecord(base);
+      if((selectedTeams&&!selectedTeams.has(monthlyPrintKey(record)))||(nucleus&&record.nucleus!==nucleus)||(team&&(record.team||'none')!==team)||(q&&!(record.displayName+' '+record.qualification).toLowerCase().includes(q)))continue;
+      if(!byPerson.has(record.personId))byPerson.set(record.personId,[]);
+      byPerson.get(record.personId).push(record);
+    }
+    const rows=[...byPerson.values()].sort((a,b)=>a[0].nucleus.localeCompare(b[0].nucleus)||String(a[0].team||'99').localeCompare(String(b[0].team||'99'),undefined,{numeric:true})||comparePersonnelRows(a,b));
+    const groups=new Map();
+    for(const records of rows){
+      const first=records[0],teamKey=first.team||'none';
+      if(!groups.has(first.nucleus))groups.set(first.nucleus,new Map());
+      const teams=groups.get(first.nucleus);
+      if(!teams.has(teamKey))teams.set(teamKey,[]);
+      teams.get(teamKey).push(records);
+    }
+    const popup=window.open('','_blank');
+    if(!popup){toast('Consenti i popup per creare il PDF');return;}
+    const monthLabel=new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric'}).format(parseDate(month+'-01'));
+    const weekdayFormat=new Intl.DateTimeFormat('it-IT',{weekday:'short'});
+    const daysForPrint=monthDays.map(day=>{
+      const date=parseDate(day);
+      return {day,date,weekend:[0,6].includes(date.getDay()),outside:!day.startsWith(month)};
+    });
+    function nucleusTable(teams){
+      const heads=daysForPrint.map(({date,weekend,outside})=>
+        `<th class="day${weekend?' weekend':''}${outside?' outside-month':''}"><span>${weekdayFormat.format(date)}</span><b>${date.getDate()}${outside?'/'+(date.getMonth()+1):''}</b></th>`
+      ).join('');
+      const sortedTeams=[...teams].sort(([a],[b])=>String(a==='none'?'99':a).localeCompare(String(b==='none'?'99':b),undefined,{numeric:true}));
+      const teamRows=sortedTeams.map(([teamKey,people])=>{
+        const teamName=teamKey==='none'?'Personale fuori squadra':teamLabel(teamKey);
+        const personRows=people.map(records=>{
+          const first=records[0],byDate=new Map(records.map(record=>[record.date,record]));
+          const cells=daysForPrint.map(({day,outside,weekend})=>{
+            const record=byDate.get(day);
+            const value=normalizedShiftCode(showVariations?record?.effective:record?.planned);
+            const changed=showVariations&&record&&shiftCodesDiffer(record.planned,record.effective);
+            const color=isFestiveStandby(value,record?.planned)?'festive-standby':'theoretical-'+shiftColorKind(value);
+            return `<td class="print-shift ${color}${changed?' print-shift-changed':''}${weekend?' weekend-cell':''}${outside?' outside-month':''}"><b>${escapeHtml(value||'·')}</b></td>`;
+          }).join('');
+          return `<tr><td class="person"><b>${escapeHtml(first.displayName)}</b><small>${escapeHtml(first.qualification)}</small></td>${cells}</tr>`;
+        }).join('');
+        return `<tr class="team-row"><td colspan="${monthDays.length+1}">${escapeHtml(teamName)}</td></tr>${personRows}`;
+      }).join('');
+      return `<table><thead><tr><th class="person">Dipendente</th>${heads}</tr></thead><tbody>${teamRows}</tbody></table>`;
+    }
+    const sections=[...groups].map(([groupNucleus,teams])=>`
+      <section class="nucleus-sheet">
+        <header><div><span>UM TE1 GALLARATE · PROGRAMMA TURNI MENSILE</span><h1>Nucleo ${escapeHtml(groupNucleus)}</h1></div><strong>${escapeHtml(monthLabel)}</strong></header>
+        <p class="mode">${showVariations?'Turni effettivi inclusi · il contorno rosso indica una variazione rispetto al teorico':'Solo turno teorico'}</p>
+        ${nucleusTable(teams)}
+        <div class="legend">
+          <b>LEGENDA</b>
+          <span class="print-shift theoretical-work">Presenza</span>
+          <span class="print-shift theoretical-standby">Reperibilità · P, MIR, M1, RGLSR</span>
+          <span class="print-shift festive-standby">FE su reperibilità</span>
+          <span class="print-shift theoretical-rise">RISE</span>
+          <span class="print-shift theoretical-rgls">RGLS</span>
+          <span class="print-shift theoretical-absence">Assenze e giustificativi</span>
+          ${showVariations?'<span class="print-shift-changed">Variazione dal teorico</span>':''}
+        </div>
+        <footer>Generato ${new Date().toLocaleString('it-IT')}</footer>
+      </section>`).join('');
+    popup.document.write(`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Turni ${escapeHtml(month)}</title><style>
+      @page{size:A3 landscape;margin:8mm}
+      *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{margin:0;font:8.5px Arial;color:#10293a;background:#fff}
+      .nucleus-sheet{page-break-after:always;min-height:275mm}
+      .nucleus-sheet:last-child{page-break-after:auto}
+      header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid #0b526d;padding-bottom:5px;margin-bottom:4px}
+      header span{font-size:7.5px;font-weight:bold;letter-spacing:1px;color:#55707e}
+      h1{font-size:20px;margin:2px 0 0}
+      header>strong{font-size:15px;text-transform:capitalize;color:#0b526d}
+      .mode{margin:0 0 5px;color:#4d6572;font-size:8.5px}
+      table{width:100%;border-collapse:collapse;table-layout:fixed}
+      th,td{border:1px solid #aebfc8;text-align:center;height:18px;padding:1px}
+      th{background:#e8f0f4}
+      .day span,.day b{display:block}
+      .day span{font-size:6.5px;text-transform:uppercase;color:#506976}
+      .day b{font-size:9px}
+      .person{width:155px;text-align:left;padding-left:6px;background:#fff}
+      .person>b{font-size:8.5px}
+      .person small{display:block;color:#60747f;font-size:6.5px;margin-top:1px}
+      .team-row td{height:17px;text-align:left;padding:3px 6px;background:#0b526d;color:#fff;font-size:9px;font-weight:bold;letter-spacing:.3px}
+      .weekend{background:#dedbd4}
+      .outside-month{background:#ecf0f4;color:#596b77}
+      .weekend-cell{box-shadow:inset 0 0 0 999px rgba(91,103,110,.035)}
+      .nucleus-sheet th.outside-month,.nucleus-sheet td.outside-month{box-shadow:inset 0 0 0 999px rgba(100,115,125,.12)}
+      .print-shift-changed{outline:1.5px solid #a32335;outline-offset:-2px}
+      .legend{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px;padding:5px 7px;border:1px solid #b9c8cf;background:#f6f9fa;font-size:7.5px}
+      .legend>b{color:#0b526d;letter-spacing:.5px}
+      .legend span{padding:3px 5px}
+      footer{text-align:right;margin-top:4px;color:#667a84;font-size:7px}
+      ${el('shiftPalette').textContent}
+    </style></head><body>${sections||'<p>Nessun turno corrisponde ai filtri selezionati.</p>'}
+    <script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+    popup.document.close();
+  }
   function excelDownload(filename,title,headers,rows){const body=rows.map(row=>`<tr>${row.map(value=>`<td>${escapeHtml(value??'')}</td>`).join('')}</tr>`).join(''),html=`<html><head><meta charset="utf-8"><style>
 .toolbar{flex-wrap:wrap}.toolbar>label{min-width:135px;flex:1 1 150px}.toolbar input,.toolbar select{min-width:0;width:100%}.toolbar>.week-control{flex:0 1 230px;min-width:215px}.toolbar>.status-key{flex:1 0 100%;margin:0;padding-top:4px;line-height:1.5}.activity-toolbar>.week-publication{flex:1 0 100%;margin:0}.toolbar>label:only-child{flex:0 1 220px}.resource-summary .table-wrap{overflow-x:auto}
 .day-modal{width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px}.day-summary{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:10px}.day-stat{display:grid;gap:6px;align-content:start;min-width:0}.day-stat small,.day-contacts small{display:block;color:var(--muted);font-size:.75rem}.day-stat b{font-size:.95rem;color:var(--navy)}.day-contacts{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:10px;padding:14px}.day-contacts>div{min-width:0;display:grid;gap:7px}.day-contacts a{color:#126496;text-decoration:none;overflow-wrap:anywhere}.day-contacts .cell-meta{margin:0;font-size:.9rem}.day-contacts .person-contact-line{font-size:.95rem;font-weight:700}.day-contacts button{flex-shrink:0;padding:9px 12px}.day-events{grid-column:1/-1;padding:12px;background:#ecf7f6;border-radius:8px;overflow-wrap:anywhere;font-size:.85rem}.day-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-summary{background:white;border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}.resource-summary>summary{font-weight:800;cursor:pointer;color:var(--navy)}.resource-summary p{font-size:.8rem;color:var(--muted);line-height:1.5;max-width:95ch}.resource-summary table{width:100%;font-size:.8rem}.resource-summary th,.resource-summary td{padding:9px 10px}.activity-shift-row.red{border-left:4px solid #b33243;background:#fff4f4}.activity-shift-row.amber{border-left:4px solid #bd861a}.activity-shift-row.red>div:last-child small{color:#a22738;font-weight:800}
