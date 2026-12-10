@@ -930,7 +930,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     let content;if(mode==='team'&&!changed)content='<span class="same-team">come squadra</span>';else if(mode==='month'&&!changed)content='<span class="same-team">·</span>';else content=`<span class="shift-code ${changed?'changed':''} ${off?'off':''}" title="${explanation}">${record.effective||'—'}</span>${changed&&mode==='team'?`<span class="exception-note">da ${record.planned||'—'}</span>`:''}`;
     return`<td class="${className} editable-day" data-day-person="${escapeHtml(record.personId)}" data-day-date="${escapeHtml(record.date)}" title="Apri la giornata">${content}${count?`<span class="competence-badge" title="${count} competenze registrate">€${count}</span>`:''}${personnelEventBadges(record.personId,record.date)}${record.importIssue?'<span class="schedule-badge import-warning" title="'+escapeHtml(record.importIssue)+'">?</span>':''}</td>`;
   }
-  function theoreticalShiftChip(code){const c=normalizedShiftCode(code),kind=['MIR','M1','RGLSR'].includes(c)?'standby':c==='RISE'?'rise':c==='RGLS'?'rgls':workCodes.has(c)?'work':c&&c!=='—'?'absence':'empty';return `<span class="team-shift theoretical-${kind}">${escapeHtml(c||'—')}</span>`;}
+  function theoreticalShiftChip(code){const c=normalizedShiftCode(code),kind=['P','MIR','M1','RGLSR'].includes(c)?'standby':c==='RISE'?'rise':c==='RGLS'?'rgls':workCodes.has(c)?'work':c&&c!=='—'?'absence':'empty';return `<span class="team-shift theoretical-${kind}">${escapeHtml(c||'—')}</span>`;}
   function renderShiftTable(){
     prepareShiftIndexes();
     const nucleus=el('shiftNucleus').value,teamFilter=el('shiftTeam').value,view=el('shiftView').value,q=el('shiftSearch').value.toLowerCase();
