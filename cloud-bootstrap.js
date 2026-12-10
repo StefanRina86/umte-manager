@@ -80,7 +80,7 @@ async function open(){
  if(new URLSearchParams(location.search).has('accessi'))return accessManager(payload);
  window.UMTE_SHARED=payload;window.UMTE_BASELINE=payload.baseline;delete payload.baseline;
  const response=await nativeFetch('app.html',{cache:'no-store'});if(!response.ok)throw Error('Applicazione non disponibile.');
- let html=(await response.text()).replace('<head>','<head><script src="cloud-save-conflict.js?v=equivalent-records-20261126-1112"></script><script src="cloud-runtime.js?v=stable-variations-20261126"></script><link rel="stylesheet" href="mobile-improvements.css?v=20261108">');
+ let html=(await response.text()).replace('<head>','<head><script src="cloud-save-conflict.js?v=equivalent-records-20261126-1112"></script><script src="cloud-runtime.js?v=admin-save-notice-20261210"></script><link rel="stylesheet" href="mobile-improvements.css?v=20261108">');
  if(payload.capabilities?.energyMaintenance){
    const replace=(before,after)=>{if(!html.includes(before))throw Error('Versione applicativo incompatibile con gli aggiornamenti: '+before.slice(0,45));html=html.replace(before,after);};
    replace('<script src="formazione-regole.js"></script>','<script src="formazione-regole-energia.js"></script>');
@@ -120,7 +120,7 @@ async function open(){
  html=html.slice(0,end)+'<style id="umte-v3-mobile">'+umteV3Style+'</style><style id="umte-desktop-month">'+desktopMonthStyle+'</style><script id="umte-v3-script">'+umteV3Script+'</script>'+html.slice(end);
  html=html.replace('<script src="essenziale-ui.js"></script>', '<link rel="stylesheet" href="mobile-polish.css?v=20261108c"><script src="mobile-navigation.js?v=hamburger-20261117"></script><script src="essenziale-ui.js"></script>');
  html=html.replace('</head>','<link rel="stylesheet" href="interfaccia-2026.css?v=20261110"><link rel="stylesheet" href="guida-rapida.css?v=20261110"></head>');
- html=html.replace('<script src="essenziale-ui.js"></script>','<script src="essenziale-ui.js?v=privacy-20261117"></script>');
+ html=html.replace('<script src="essenziale-ui.js"></script>','<script src="essenziale-ui.js?v=dashboard-restored-20261210"></script>');
  // The embedded app still contains a legacy prototype profile selector. It must never
  // become an alternative to the authenticated Supabase session when startup fails.
  const legacyLoginStart="  el('loginButton').addEventListener('click',()=>{";
