@@ -81,7 +81,7 @@
     const conflicts=busy(ctx.state,personId,activity,options),reasons=[];
     if(!record)reasons.push('Turno non disponibile per la data');
     else if(!bounds)reasons.push('Assenza / riposo: '+(code||'—'));
-    else if(code==='MF'&&!activity.sourceCourseEventId&&!options.ownCourseId)reasons.push('MF: giornata riservata alla formazione');
+    else if(code==='MF'&&!(activity.shiftCode==='MF'&&activity.type==='Formazione')&&!activity.sourceCourseEventId&&!options.ownCourseId)reasons.push('MF: giornata riservata alla formazione');
     if(record?.operationalUnavailable&&!activity.sourceCourseEventId&&!options.ownCourseId)reasons.push('Personale fuori impiego operativo: giornata in ufficio');
     if(record?.importIssue)reasons.push(record.importIssue);
     if(record?.fileConflict)reasons.push('Evento locale diverso dal file presenze: confronto da completare');
