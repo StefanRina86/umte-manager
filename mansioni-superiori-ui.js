@@ -3,75 +3,16 @@
  */
 (()=>{
  'use strict';
- const api=window.UMTELeave,shared=window.UMTE_SHARED;
- if(!api?.can('competenceCreate')&&!api?.can('archive'))return;
- const state=api.state,me=(api.people()||[]).find(p=>String(p.id)===String(shared?.user?.personId));
- const people=(api.people()||[]).filter(p=>p.active!==false);
- const ownNucleus=shared?.user?.role==='chief'?me?.nucleus:null;
- const eligible=people.filter(p=>!ownNucleus||p.nucleus===ownNucleus);
- const heading=document.querySelector('#competencies .page-heading');
- if(!heading)return;
- const $=id=>document.getElementById(id),btn=document.createElement('button');btn.type='button';btn.className='button secondary';btn.textContent='Mansioni superiori';
- const dialog=document.createElement('dialog');dialog.id='umteSuperiorDialog';dialog.style.cssText='max-width:min(710px,94vw);width:100%;border:1px solid #bcd3dc;border-radius:12px;padding:20px';
- const section=document.createElement('section'),title=document.createElement('h3');title.textContent='Mansioni superiori · sostituzione giornaliera';
- const fields=document.createElement('form');fields.method='dialog';fields.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px';
- const label=(name,el)=>{const l=document.createElement('label');l.textContent=name;l.style.cssText='display:grid;gap:5px;font-weight:650';el.style.cssText='width:100%;min-height:38px';l.append(el);return l;};
- const select=(options)=>{const e=document.createElement('select');e.add(new Option('Seleziona',''));for(const [value,text]of options)e.add(new Option(text,value));e.required=true;return e;};
- const opts=eligible.slice().sort((a,b)=>a.displayName.localeCompare(b.displayName,'it')).map(p=>[String(p.id),p.displayName+' · '+p.nucleus]);
- const employee=select(opts),absent=select(people.filter(p=>p.id!==me?.id).map(p=>[String(p.id),p.displayName+' · '+p.nucleus]));
- const date=document.createElement('input');date.type='date';date.required=true;
- const actingRole=document.createElement('input');actingRole.required=true;actingRole.placeholder='Figura professionale svolta';
- const absentRole=document.createElement('input');absentRole.required=true;absentRole.placeholder='Figura professionale sostituita';
- const motive=select([['FERIE','Ferie'],['MALATTIA','Malattia'],['CONGEDO','Congedo'],['ALTRO','Altro assenza con conservazione posto']]);
- const reference=document.createElement('input');reference.placeholder='Riferimento autorizzazione';
- const status=document.createElement('p');status.style.cssText='grid-column:1/-1;color:#9b3e28';status.setAttribute('role','status');
- const save=document.createElement('button');save.type='submit';save.className='button primary';save.textContent='Registra giornata';
- const close=document.createElement('button');close.type='button';close.className='button secondary';close.textContent='Chiudi';close.onclick=()=>dialog.close();
- fields.append(label('Dipendente che sostituisce',employee),label('Dipendente assente',absent),label('Data svolgimento',date),label('Mansione svolta',actingRole),label('Mansione del sostituito',absentRole),label('Motivazione',motive),label('Riferimento',reference),status,save,close);
- const exportArea=document.createElement('div');exportArea.style.cssText='margin-top:20px;padding-top:15px;border-top:1px solid #ccdce3';
- const month=document.createElement('input');month.type='month';
- const nucleus=select([...new Set(people.map(p=>p.nucleus).filter(Boolean))].map(x=>[x,x]));
- if(ownNucleus)nucleus.value=ownNucleus;
- const exportButton=document.createElement('button');exportButton.type='button';exportButton.className='button secondary';exportButton.textContent='Esporta riepilogo XLSX';
- const exportStatus=document.createElement('span');exportStatus.style.cssText='display:block;font-size:12px;color:#526b79;margin-top:6px';
- exportArea.append(label('Mese del riepilogo',month),label('Impianto/nucleo',nucleus),exportButton,exportStatus);
- section.append(title,fields,exportArea);dialog.append(section);if(api.can('competenceCreate'))heading.append(btn);document.body.append(dialog);
- btn.onclick=()=>{date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());month.value=date.value.slice(0,7);status.textContent='';dialog.showModal();};
+ const api=window.UMTELeave;
+ if(!api?.can('archive'))return;
+ const state=api.state,people=(api.people()||[]).filter(person=>person.active!==false);
+ const $=id=>document.getElementById(id);
  const split=p=>{
   const surname=String(p?.surname||'').trim(),name=String(p?.name||'').trim();
   if(surname&&name)return {surname,name};
   const full=String(p?.displayName||name||'').trim().split(/\s+/);
   return {surname:surname||full.shift()||'',name:name&&surname?name:full.join(' ')};
  };
- function validAbsence(pid,d){
-  return (state.variations||[]).some(x=>String(x.personId)===pid&&x.date===d&&['C','MM','CP','CS','AS','ASP','H','INF'].includes(String(x.shift||'')))||
-   (state.leaveRequests||[]).some(x=>String(x.personId)===pid&&x.from<=d&&x.to>=d&&['approved','confirmed','accepted'].includes(String(x.status||'').toLowerCase()));
- }
- fields.addEventListener('submit',e=>{
-  e.preventDefault();const a=eligible.find(p=>String(p.id)===employee.value),b=people.find(p=>String(p.id)===absent.value),d=date.value;
-  if(!a||!b||a.id===b.id||!d||!actingRole.value.trim()||!absentRole.value.trim()||!motive.value){status.textContent='Completa tutti i dati della sostituzione.';return;}
-  if(!validAbsence(String(b.id),d)&&!window.confirm('L’assenza del dipendente sostituito non risulta documentata nel gestionale per questo giorno. Confermi di aver verificato l’atto?'))return;
-  const at=new Date().toISOString(),who=shared.user.name,old=(state.competencies||[]).find(x=>String(x.personId)===String(a.id)&&x.date===d);
-  const details={replacementCid:String(b.id),replacementName:b.displayName,replacementNucleus:b.nucleus,replacementRole:absentRole.value.trim(),actingRole:actingRole.value.trim(),motive:motive.value,reference:reference.value.trim()};
-  const description='Mansioni superiori: '+details.actingRole+' in sostituzione di '+details.replacementName+' ('+details.motive+')';
-  if(old){
-   const field=old.manualOverride?'manualOverride':'manualContribution';
-   old[field]={...(old[field]||{}),
-    allowances:{...(old[field]?.allowances||old.allowances||{}),superior:true},
-    superiorDetails:description,notes:[old[field]?.notes,description].filter(Boolean).join(' · '),
-    sourceLabel:'Mansione superiore'};
-   old.allowances={...(old.allowances||{}),superior:true};
-   old.superiorReplacement=details;old.superiorDetails=description;old.status='updated';old.updatedAt=at;old.updatedBy=who;
-   delete old.approvedAt;delete old.approvedBy;
-  }else{
-   state.competencies=state.competencies||[];state.competencies.push({
-    id:'MS-'+a.id+'-'+d,personId:a.id,personName:a.displayName,nucleus:a.nucleus,date:d,
-    allowances:{superior:true},manualContribution:{allowances:{superior:true},superiorDetails:description,notes:description},superiorReplacement:details,superiorDetails:description,status:'updated',
-    source:'Mansione superiore giornaliera',createdAt:at,createdBy:who,updatedAt:at,updatedBy:who
-   });
-  }
-  api.persist();api.renderAll?.();status.textContent='Giornata registrata: controlla la conferma del salvataggio online.';
- });
  const xml=s=>String(s??'').replace(/[<>&"'\u0000-\u001f]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]||''));
  async function xlsx(rows,scope,ym,warnings=0){
   await (window.UMTE_MODEL_READY||Promise.resolve());
@@ -211,10 +152,4 @@
   const from=$('accountingFrom')?.value,to=$('accountingTo')?.value,area=$('accountingNucleus')?.value||'';
   exportRange(from,to,area,newStatus);
  });
- exportButton.onclick=()=> {
-  const ym=month.value,area=nucleus.value;
-  if(!/^\d{4}-\d{2}$/.test(ym)||!area){exportStatus.textContent='Seleziona mese e nucleo.';return;}
-  const days=new Date(Number(ym.slice(0,4)),Number(ym.slice(5)),0).getDate();
-  exportRange(ym+'-01',ym+'-'+String(days).padStart(2,'0'),area,exportStatus);
- };
 })();

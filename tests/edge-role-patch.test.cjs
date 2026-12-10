@@ -9,10 +9,10 @@ const source=fs.readFileSync(path.join(__dirname,'..','supabase','functions','um
 const start=source.indexOf('const sid=');
 const end=source.indexOf('const expectedOrigin=',start);
 assert.ok(start>=0&&end>start,'role rules found in Edge Function');
-const rules=source.slice(start,end).replace(/^export /gm,'')+'\nmodule.exports={visibleState,applyPatch,permissions};';
+const rules=source.slice(start,end).replace(/^export /gm,'')+'\nmodule.exports={visibleState,visibleBaseline,applyPatch,permissions};';
 const sandbox={module:{exports:{}},structuredClone,crypto,Intl,Date};
 vm.runInNewContext(rules,sandbox,{filename:'umte-manager-api/role-rules'});
-const {visibleState,applyPatch,permissions}=sandbox.module.exports;
+const {visibleState,visibleBaseline,applyPatch,permissions}=sandbox.module.exports;
 
 function fixture(){return {
  peopleRecords:[
@@ -25,6 +25,43 @@ function fixture(){return {
   {id:'A2',title:'Altra attività',nucleus:'Gallarate',team:'Squadra 2',people:['OP3'],status:'ready',odls:[]}
  ],activityDiary:[],leaveRequests:[],competencies:[],operationalRequests:[],medicalAppointments:[],trainingEvents:[],trainingCompletions:[],courseCatalogOverrides:[],safetyRecords:[],auditLog:[]};}
 const user=(role,id='T1',person_id='OP1')=>({role,user_id:id,person_id,name:'Profilo prova',email:'prova@example.invalid'});
+test('il CT riceve sedi attive e ODL aperti del suo nucleo senza campi amministrativi',()=>{
+ const data=fixture();
+ const sites=[{code:'LO0001',nucleus:'Arona',label:'Sede A'},{code:'LO0002',nucleus:'Gallarate',label:'Sede B'},{code:'TR0003',nucleus:'Arona',active:false}];
+ data.manualLocations=sites;
+ data.odlCatalog=[
+  {number:'1',nucleus:'Arona',technicalLocation:'LO0001',active:true,plannedCost:145},
+  {number:'2',nucleus:'Gallarate',technicalLocation:'LO0002',active:true},
+  {number:'3',nucleus:'Arona',technicalLocation:'LO0001',active:false}
+ ];
+ const chief=user('chief','C','CT1');
+ const scoped=visibleState(data,chief);
+ assert.equal(scoped.manualLocations.map(site=>site.code).join(','),'LO0001');
+ assert.equal(scoped.odlCatalog.map(order=>order.number).join(','),'1');
+ assert.equal(Object.hasOwn(scoped.odlCatalog[0],'plannedCost'),false);
+ assert.equal(visibleBaseline({technicalLocations:sites},data,chief).technicalLocations.map(site=>site.code).join(','),'LO0001');
+ assert.equal(visibleState(data,user('viewer')).odlCatalog.length,0);
+ assert.equal(visibleState(data,user('owner')).odlCatalog.length,3);
+ assert.equal(visibleState(data,user('chief','X','MISSING')).odlCatalog.length,0);
+});
+test('il flag IMAN conserva la certificazione precedente ed è modificabile dai profili di gestione',()=>{
+ const data=fixture();
+ const record={id:'C1',personId:'OP1',date:'2026-12-10',status:'imported',approvedAt:'2026-12-01',approvedBy:'Precedente'};
+ data.competencies=[record];
+ const payload={competencies:[{...record,imanRegistered:true}]};
+ for(const role of ['owner','specialist','administrative']){
+  const [saved]=applyPatch(data,structuredClone(payload),user(role)).competencies;
+  assert.equal(saved.imanRegistered,true);
+  assert.equal(saved.imanUpdatedBy,'Profilo prova');
+  assert.ok(saved.imanUpdatedAt);
+  assert.equal(saved.status,'imported');
+  assert.equal(saved.approvedAt,record.approvedAt);
+  assert.equal(saved.approvedBy,record.approvedBy);
+ }
+ for(const role of ['chief','preposto','viewer'])assert.throws(()=>applyPatch(data,payload,user(role)),/Aggiornamento IMAN non autorizzato/);
+ const [edited]=applyPatch(data,{competencies:[{...record,imanRegistered:true,notes:'Correzione'}]},user('owner')).competencies;
+ assert.equal(edited.status,'approved');
+});
 test('anagrafica rifiuta schede nulle e CID duplicati senza modificare i dati',()=>{
  const data=fixture(),u=user('owner');
  const original=JSON.stringify(data);

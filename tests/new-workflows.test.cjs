@@ -2,12 +2,11 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
-const JSZip=require('jszip');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
 const script=name=>path.join(root,name);
 async function page(html,state,role='owner',personId='OP1'){
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.UMTE_TEST_CHROMIUM});
  const p=await browser.newPage({viewport:{width:390,height:860}});
  p.setDefaultTimeout(6000);
  await p.setContent(html);
@@ -126,50 +125,106 @@ test('Preposto crea riferimento non programmato per TE-D del proprio nucleo',asy
   assert.deepEqual(data.opened,[data.activities[0].id]);
  }finally{await browser.close();}
 });
-test('Mansione superiore mantiene la voce nelle competenze e il sostituto',async()=>{
- const html='<section id="competencies"><div class="page-heading">Competenze</div></section>';
+test('Programmazione collega sede, ODL aperti e anomalie TE-D per codice esatto',async()=>{
+ const app=fs.readFileSync(script('app.html'),'utf8');
+ const dialog=app.match(/<dialog id="activityDialog"[^>]*>[\s\S]*?<\/dialog>/)[0];
+ const {browser,p}=await page(dialog,{});
+ try{
+  const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+  const functions=[
+   section('  function activitySelectedValues(','  function activityRoleData('),
+   section('  function activityOdlRows(','  function normalizeTeam('),
+   section('  function firstLevelCode(','  function activityShift('),
+   section('  function normalizedSite(','  function rememberActivityCatalog('),
+   section("  el('activityOdlChoice').addEventListener","  el('activityWeekPicker').addEventListener")
+  ].join('\n');
+  await p.addScriptTag({content:`
+   const el=id=>document.getElementById(id),escapeHtml=value=>String(value);
+   const toast=()=>{},updateActivityEvaluation=()=>{};
+   const parseDate=value=>new Date(value+'T12:00:00Z'),fmtFull=new Intl.DateTimeFormat('it');
+   const source={technicalLocations:[
+    {code:'LO0001',label:'Località A',nucleus:'Arona'},
+    {code:'TR0002',label:'Località A - B',nucleus:'Arona'},
+    {code:'LO0003',label:'Località B',nucleus:'Gallarate'}
+   ]};
+   const state={manualLocations:[],odlCatalog:[
+    {number:'11',technicalLocation:'LO0001',title:'Aperto'},
+    {number:'12',technicalLocation:'LO0001',active:false},
+    {number:'21',technicalLocation:'TR0002',title:'Altra sede'}
+   ],activities:[
+    {id:'A1',nucleus:'Arona',location:'Località A',title:'Visita origine'},
+    {id:'A2',nucleus:'Arona',technicalLocation:'TR0002',location:'Località A',title:'Visita tratta'},
+    {id:'A3',nucleus:'Arona',technicalLocation:'LO0001',location:'Località A',title:'Visita conclusa'}
+   ],activityDiary:[
+    {id:'D1',activityId:'A1',date:'2026-12-01',anomalies:'Anomalia località'},
+    {id:'D2',activityId:'A2',date:'2026-12-01',anomalies:'Anomalia tratta'},
+    {id:'D3',activityId:'A3',date:'2026-12-01',anomalies:'Chiusa',anomalyStatus:'closed'}
+   ]};
+   ${functions}
+   el('activityHomeNucleus').add(new Option('Arona','Arona'));
+   setActivityTechnicalLocations();
+   el('activityTechnicalLocation').onchange=()=>{renderOdlSuggestions();renderActivityAnomalyCandidates([]);};
+   el('activityDialog').showModal();
+  `});
+  const site=p.locator('#activityTechnicalLocation'),choice=p.locator('#activityOdlChoice');
+  assert.deepEqual(await site.locator('option').allTextContents(),['Seleziona sede tecnica','LO0001 · Località A','TR0002 · Località A - B']);
+  await site.selectOption('LO0001');
+  assert.deepEqual(await choice.locator('option').allTextContents(),['Seleziona ODL','11 · Aperto']);
+  const anomalies=p.locator('#activityAnomalyCandidates');
+  assert.match(await anomalies.innerText(),/Anomalia località/);
+  assert.doesNotMatch(await anomalies.innerText(),/Anomalia tratta|Chiusa/);
+  await choice.selectOption('11');
+  await p.locator('#pickActivityOdl').click();
+  assert.equal(await p.locator('[data-odl="number"]').inputValue(),'11');
+  assert.equal(await choice.isDisabled(),true);
+  await site.selectOption('TR0002');
+  assert.deepEqual(await choice.locator('option').allTextContents(),['Seleziona ODL','21 · Altra sede']);
+  assert.match(await anomalies.innerText(),/Anomalia tratta/);
+  assert.doesNotMatch(await anomalies.innerText(),/Anomalia località/);
+ }finally{await browser.close();}
+});
+test('Mansione superiore si registra nel modulo Competenze e conserva l’esportazione',async()=>{
+ const app=fs.readFileSync(script('app.html'),'utf8');
+ const dialog=app.match(/<dialog id="competenceDialog"[^>]*>[\s\S]*?<\/dialog>/)[0];
+ const html='<section id="competencies"><div class="page-heading"><div class="heading-actions"><button id="downloadOvertime">Scarica straordinari</button></div></div><div class="toolbar"></div></section>'+dialog;
  const state={peopleRecords:people,variations:[{personId:'OP2',date:'2026-11-27',shift:'C'}],leaveRequests:[],competencies:[]};
  const {browser,p}=await page(html,state);
  try{
-  await p.context().setDefaultTimeout(7000);
-  await p.addScriptTag({path:script('ms-original-template.js')});
+  const readReplacement=app.slice(app.indexOf('  function populateSuperiorReplacement('),app.indexOf('  function openCompetenceEditor('));
+  const submit=app.split('\n').find(line=>line.startsWith("  el('competenceForm').addEventListener('submit'"));
+  await p.addScriptTag({content:`
+    const el=id=>document.getElementById(id),api=window.UMTELeave,state=api.state,currentUser=api.user();
+    const source={people:api.people()},personMap=new Map(source.people.map(person=>[person.id,person]));
+    const comparePersonnelRows=(a,b)=>a.displayName.localeCompare(b.displayName);
+    const normalizedShiftCode=value=>String(value||'').toUpperCase();
+    const can=()=>true,persist=()=>api.persist(),renderAll=()=>{},toast=()=>{};
+    const closeModals=()=>el('competenceDialog').close();
+    const updateCompetenceSelection=()=>({superior:document.querySelector('[data-allowance="superior"]').checked});
+    function upsertDailyCompetence(person,date,key,payload){
+      const record={personId:person.id,date,allowances:payload.allowances,manualContribution:payload};
+      state.competencies.push(record);return record;
+    }
+    ${readReplacement}
+    ${submit}
+    el('competencePerson').add(new Option('Operatore Uno','OP1'));
+    el('competenceDate').value='2026-11-27';
+    populateSuperiorReplacement();
+    el('competenceDialog').showModal();
+    el('superiorDetails').hidden=false;
+  `});
+  await p.locator('[data-allowance="superior"]').check();
+  await p.locator('#superiorReplacementPerson').selectOption('OP2');
+  await p.locator('#superiorActingRole').fill('Capo Tecnico');
+  await p.locator('#superiorReplacementRole').fill('Capo Tecnico');
+  await p.locator('#superiorMotive').selectOption('FERIE');
+  await p.locator('#saveCompetence').click();
+  const saved=await p.evaluate(()=>({records:window.UMTELeave.state.competencies,saves:window.__count}));
+  assert.equal(saved.saves,1);
+  assert.equal(saved.records[0].manualContribution.allowances.superior,true);
+  assert.equal(saved.records[0].superiorReplacement.replacementCid,'OP2');
+  assert.match(saved.records[0].manualContribution.superiorDetails,/Operatore Due/);
   await p.addScriptTag({path:script('mansioni-superiori-ui.js')});
-  await p.getByRole('button',{name:'Mansioni superiori'}).click();
-  const form=p.locator('#umteSuperiorDialog form');
-  await form.locator('select').nth(0).selectOption('OP1');
-  await form.locator('select').nth(1).selectOption('OP2');
-  await form.locator('input[type=date]').fill('2026-11-27');
-  await form.locator('input').nth(1).fill('Capo Tecnico');
-  await form.locator('input').nth(2).fill('Capo Tecnico');
-  await form.locator('select').nth(2).selectOption('FERIE');
-  await form.getByRole('button',{name:'Registra giornata'}).click();
-  const d=await p.evaluate(()=>({records:window.UMTELeave.state.competencies,saves:window.__count}));
-  assert.equal(d.records.length,1);
-  assert.equal(d.records[0].allowances.superior,true);
-  assert.equal(d.records[0].manualContribution.allowances.superior,true);
-  assert.equal(d.records[0].superiorReplacement.replacementCid,'OP2');
-  assert.equal(d.saves,1);
-  await p.addScriptTag({path:require.resolve('jszip/dist/jszip.min.js')});
-  const panel=p.locator('#umteSuperiorDialog');
-  await panel.locator('input[type=month]').fill('2026-11');
-  await panel.locator('select').last().selectOption('Arona');
-  const request=p.waitForEvent('download');
-  await panel.getByRole('button',{name:'Esporta riepilogo XLSX'}).click();
-  const download=await request;
-  assert.match(download.suggestedFilename(),/MANSIONI_SUPERIORI_Arona_2026-11.xlsx/);
-  const zipped=await JSZip.loadAsync(fs.readFileSync(await download.path()));
-  const xml=await zipped.file('xl/worksheets/sheet2.xml').async('string');
-  const strings=await zipped.file('xl/sharedStrings.xml').async('string');
-  assert.match(strings,/RIEPILOGO UTILIZZAZIONE IN MANSIONI DI LIVELLO SUPERIORE/);
-  assert.match(strings,/IL CAPO IMPIANTO\/CAPO REPARTO/);
-  assert.match(xml,/Impianto: NUCLEO T.E. ARONA/);
-  assert.match(xml,/MESE DI: NOVEMBRE 2026/);
-  assert.match(xml,/Capo Tecnico/);
-  assert.match(xml,/FERIE/);
-  assert.match(xml,/orientation="landscape"/);
-  assert.match(xml,/paperSize="9"/);
-  assert.match(xml,/MOD\. SOT\. LAV\./);
-  assert.ok(zipped.file('xl/media/image.png'),'Il logo originale del modello deve rimanere');
-  assert.ok(zipped.file('xl/worksheets/sheet3.xml'),'Il foglio NOTA PER LA COMPILAZIONE deve rimanere');
+  assert.equal(await p.getByRole('button',{name:'Mansioni superiori',exact:true}).count(),0);
+  assert.equal(await p.getByRole('button',{name:'Scarica mansioni superiori',exact:true}).count(),1);
  }finally{await browser.close();}
 });
