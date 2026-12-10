@@ -85,6 +85,12 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=spec tests/energy-maintenance-ui.test.cjs 2>&1 | tee "${RUNNER_TEMP}/umte-energy-maintenance-test-log.txt"
+      - name: Verify bulk shift selection and role isolation
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --test-reporter=spec tests/shift-bulk-selection.test.cjs 2>&1 | tee "${RUNNER_TEMP}/umte-shift-bulk-test-log.txt"
       - name: Check role-specific saves and offline recovery
         if: always()
         shell: bash
