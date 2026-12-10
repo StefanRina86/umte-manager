@@ -23,7 +23,7 @@ function build(input){
  const a=activities.get(String(r.activityId));
  if(!a||!isDate(r.date)||(r.anomalyStatus||'open')!=='open'||typeof r.anomalies!=='string'||!r.anomalies.trim())continue;
  if(/^(nessuna|nessun)\s+anomali[ae]/i.test(r.anomalies.trim())||/^(no|non rilevate?)$/i.test(r.anomalies.trim()))continue;
- if(user.role==='chief'&&!has(a.people,pid))continue;
+ if(user.role==='chief'){const me=recs(d.peopleRecords).find(p=>String(p.id)===pid);const team=v=>String(v??'').trim().toLowerCase().replace(/^squadra\s+/,'');if(!me||!me.nucleus||!team(me.team)||String(a.nucleus)!==String(me.nucleus)||team(a.team)!==team(me.team))continue;}
  if(!['owner','specialist','chief'].includes(user.role))continue;
  push('anomalia',r.id,'warn',r.date,'Anomalia da verificare',txt(a.title||'Attività')+' · '+fmt(r.date),'reports');
  }
