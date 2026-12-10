@@ -8,7 +8,7 @@ window.UMTE_TEMPLATES=window.UMTE_TEMPLATES||{};
 window.UMTE_MODEL_READY=(async()=>{
  if(!allowed)return;
  const config=window.UMTE_CLOUD_CONFIG;
- if(!window.supabase?.createClient||!config?.url||!config?.key)throw new Error('Connessione ai modelli contabili non disponibile.');
+ if(!window.UMTECloudClient&&(!window.supabase?.createClient||!config?.url||!config?.key))throw new Error('Connessione ai modelli contabili non disponibile.');
  const client=window.UMTECloudClient||window.supabase.createClient(config.url,config.key,{auth:{storageKey:'umte-manager-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
  const {data:sessionData,error:sessionError}=await client.auth.getSession();
  if(sessionError||!sessionData.session)throw new Error('Sessione non disponibile per i modelli contabili.');
