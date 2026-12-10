@@ -12,7 +12,7 @@ const romeToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year
 let storeKey='';
 const syncIdentity=user=>{const next=user?.id?'umte-notifiche-lette:'+JSON.stringify([user.id,user.role,user.personId]):'';if(next!==storeKey){mem.clear();storeKey=next;}};
 const hash=t=>{let x=2166136261;for(let i=0;i<t.length;i++){x^=t.charCodeAt(i);x=Math.imul(x,16777619);}return (x>>>0).toString(36);};
-let timer=null,closed=false;
+let timer=null,observer=null,closed=false;
 const mem=new Set(); // copia in memoria: funziona anche se localStorage non è disponibile (navigazione privata, restrizioni)
 const readSet=()=>{const out=new Set(mem);if(!storeKey)return out;try{const v=JSON.parse(localStorage.getItem(storeKey)||'[]');if(Array.isArray(v))v.forEach(x=>{if(typeof x==='string')out.add(x);});}catch{}return out;};
 const saveSet=s=>{if(!storeKey)return;mem.clear();[...s].slice(-300).forEach(x=>mem.add(x));try{localStorage.setItem(storeKey,JSON.stringify([...s].slice(-300)));}catch{}};
@@ -52,14 +52,15 @@ const levelLabel={urgent:'Urgente',warn:'Importante',info:'Informativa'};
 function render(){
  if(closed)return;
  const items=compute(),read=readSet(),fresh=items.filter(i=>isNew(i,read)).length;
- const syncFailed=document.body.dataset.sharedSaveFailed==='1',syncReload=document.body.dataset.sharedSaveNeedsReload==='1';
+ const syncFailed=!!source()?.user?.id&&document.body.dataset.sharedSaveFailed==='1',syncReload=!!source()?.user?.id&&document.body.dataset.sharedSaveNeedsReload==='1';
  const count=fresh+Number(syncFailed||syncReload);badge.hidden=count===0;badge.textContent=count>9?'9+':String(count);
  btn.setAttribute('aria-label',count?`Notifiche: ${count} da leggere`:'Notifiche: nessuna novità');
  const wasFocus=panel.contains(document.activeElement);
  panel.replaceChildren();
  const h=document.createElement('h2');h.textContent='Notifiche';panel.append(h);
  if(window.UMTECruscottoScadenze?.isAvailable()){const d=document.createElement('button');d.id='umteNotifScad';d.type='button';d.textContent='Apri cruscotto scadenze';d.onclick=()=>{close();window.UMTECruscottoScadenze.open();};panel.append(d);}
- if(syncFailed||syncReload){const p=document.createElement('p');p.setAttribute('role','status');p.textContent=syncFailed?'Salvataggio online non riuscito. Conserva le modifiche dal messaggio di recupero.':'Aggiorna i dati prima di effettuare nuove modifiche.';panel.append(p);const b=document.createElement('button');b.type='button';b.textContent='Mostra stato salvataggio';b.onclick=()=>{close();document.getElementById('sharedSaveStatus')?.scrollIntoView({block:'center'});};panel.append(b);}
+ if(syncFailed||syncReload){const p=document.createElement('p');p.setAttribute('role','status');p.textContent=syncFailed?'Modifiche non salvate. Conserva le modifiche dal messaggio di recupero.':'Aggiornamento dati necessario. Ricarica prima di effettuare nuove modifiche.';panel.append(p);const b=document.createElement('button');b.type='button';b.textContent='Mostra stato salvataggio';b.onclick=()=>{close();const t=document.getElementById('sharedSaveStatus');if(t){t.setAttribute('tabindex','-1');t.scrollIntoView({block:'center'});t.focus();}};panel.append(b);}
+ if(!items.length&&(syncFailed||syncReload))return;
  if(!items.length){const p=document.createElement('p');p.textContent='Nessuna notifica per i prossimi giorni.';panel.append(p);return;}
  const ul=document.createElement('ul');
  for(const it of items){
@@ -86,7 +87,7 @@ btn.addEventListener('click',()=>panel.hidden?open():close());
 const onKey=e=>{if(e.key==='Escape'&&!panel.hidden){close();btn.focus();}};document.addEventListener('keydown',onKey);
 const onClick=e=>{if(!panel.hidden&&!panel.contains(e.target)&&!btn.contains(e.target))close();};document.addEventListener('click',onClick);
 window.UMTENotificheRefresh=render;
-window.UMTENotificheClear=()=>{closed=true;clearInterval(timer);document.removeEventListener('keydown',onKey);document.removeEventListener('click',onClick);document.removeEventListener('umte:data-changed',render);document.removeEventListener('visibilitychange',onVisibility);mem.clear();panel.replaceChildren();panel.remove();btn.remove();style.remove();};
+window.UMTENotificheClear=()=>{closed=true;observer?.disconnect();clearInterval(timer);document.removeEventListener('keydown',onKey);document.removeEventListener('click',onClick);document.removeEventListener('umte:data-changed',render);document.removeEventListener('visibilitychange',onVisibility);mem.clear();panel.replaceChildren();panel.remove();btn.remove();style.remove();};
 document.addEventListener('umte:data-changed',render);
 
 function onVisibility(){if(!document.hidden)render();}
@@ -95,6 +96,7 @@ function mount(){
  if(closed||!top||btn.isConnected)return;
  if(menu)menu.insertAdjacentElement('beforebegin',btn);else top.append(btn);
  document.body.append(panel);render();
+ observer=new MutationObserver(render);observer.observe(document.body,{attributes:true,attributeFilter:['data-shared-save-failed','data-shared-save-needs-reload']});
  timer=setInterval(render,60*1000);
  document.addEventListener('visibilitychange',onVisibility);
 }
