@@ -26,6 +26,8 @@ for(const width of [390,1440]){
     window.UMTE_SHARED={data,user:{role:'owner',id:'SYNTH-OWNER',name:'Responsabile prova'},revision:1,capabilities:{energyMaintenance:true}};
     window.UMTEConflict={saveWithSafeRetry:async()=>({result:{revision:3}})};
     window.__calls=[];
+    window.__authorizedRefresh=[];
+    window.UMTEAuthorizedState={scheduleRefresh:revision=>window.__authorizedRefresh.push(revision)};
     window.UMTECloudApi=async body=>{
      window.__calls.push(body);
      const updatedValidities=body.personIds.flatMap(id=>window.UMTE_SHARED.data.peopleRecords.find(p=>p.id===id).validities.filter(v=>/^MI\.EN\./.test(v.code)).map(v=>({
@@ -48,6 +50,7 @@ for(const width of [390,1440]){
    page.on('dialog',d=>d.accept());
    await form.getByRole('button',{name:'Registra mantenimento'}).click();
    await form.getByRole('status').getByText(/Mantenimento salvato correttamente/).waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.__authorizedRefresh),[2]);
    const data=await page.evaluate(()=>({
     revision:window.UMTE_SHARED.revision,
     calls:window.__calls,
