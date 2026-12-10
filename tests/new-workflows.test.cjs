@@ -167,6 +167,9 @@ test('Programmazione collega sede, ODL aperti e anomalie TE-D per codice esatto'
    el('activityDialog').showModal();
   `});
   const site=p.locator('#activityTechnicalLocation'),choice=p.locator('#activityOdlChoice');
+  await p.evaluate(()=>{window.UMTE_ESSENTIAL=true;window.UMTEEssential={activeViews:['activities']};});
+  await p.addScriptTag({path:script('essenziale-ui.js')});
+  assert.equal(await choice.isVisible(),true,'gli ODL sono visibili anche in modalità essenziale');
   assert.deepEqual(await site.locator('option').allTextContents(),['Seleziona sede tecnica','LO0001 · Località A','TR0002 · Località A - B']);
   await site.selectOption('LO0001');
   assert.deepEqual(await choice.locator('option').allTextContents(),['Seleziona ODL','11 · Aperto']);

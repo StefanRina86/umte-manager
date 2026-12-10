@@ -120,7 +120,7 @@ async function open(){
  html=html.slice(0,end)+'<style id="umte-v3-mobile">'+umteV3Style+'</style><style id="umte-desktop-month">'+desktopMonthStyle+'</style><script id="umte-v3-script">'+umteV3Script+'</script>'+html.slice(end);
  html=html.replace('<script src="essenziale-ui.js"></script>', '<link rel="stylesheet" href="mobile-polish.css?v=20261108c"><script src="mobile-navigation.js?v=hamburger-20261117"></script><script src="essenziale-ui.js"></script>');
  html=html.replace('</head>','<link rel="stylesheet" href="interfaccia-2026.css?v=20261110"><link rel="stylesheet" href="guida-rapida.css?v=20261110"></head>');
- html=html.replace('<script src="essenziale-ui.js"></script>','<script src="essenziale-ui.js?v=dashboard-restored-20261210"></script>');
+ html=html.replace('<script src="essenziale-ui.js"></script>','<script src="essenziale-ui.js?v=odl-operativi-20261210"></script>');
  // The embedded app still contains a legacy prototype profile selector. It must never
  // become an alternative to the authenticated Supabase session when startup fails.
  const legacyLoginStart="  el('loginButton').addEventListener('click',()=>{";

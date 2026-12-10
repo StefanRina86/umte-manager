@@ -5,10 +5,9 @@ document.head.append(css);
 const off=node=>{if(node)node.dataset.essentialOff='1';};
 ['dossiers','matApp'].forEach(id=>off(document.querySelector('.nav-item[data-view="'+id+'"]')));
 const nav=[...document.querySelectorAll('.nav-item')].filter(n=>!n.dataset.essentialOff);nav.forEach((n,i)=>{const number=n.querySelector('span');if(number)number.textContent=String(i+1).padStart(2,'0');});
-['activityDocuments','odlRows','activityAnomalyCandidates'].forEach(id=>off(document.getElementById(id)?.closest('fieldset')));
+off(document.getElementById('activityDocuments')?.closest('fieldset'));
 ['activitySource','activityReference'].forEach(id=>off(document.getElementById(id)?.closest('label')));
 off(document.querySelector('#activities .activity-rule'));off(document.getElementById('activityHoursCount')?.closest('article')); 
-off(document.getElementById('adminArea')?.querySelector('option[value="odl"]'));
 const deferredTypes=['Cantiere da verbale','Avviso diagnostica'];document.querySelectorAll('#activityType option').forEach(o=>{if(deferredTypes.includes(o.value))off(o);});
 function render(){const active=document.querySelector('.view.active');if(active&&!window.UMTEEssential.activeViews.includes(active.id))document.querySelector('.nav-item[data-view="dashboard"]')?.click();}
 document.addEventListener('click',e=>{const button=e.target.closest('.nav-item');if(button?.dataset.essentialOff){e.preventDefault();e.stopImmediatePropagation();return;}if(e.target.closest('[data-view="dashboard"],#loginButton'))setTimeout(render,0);},true);
