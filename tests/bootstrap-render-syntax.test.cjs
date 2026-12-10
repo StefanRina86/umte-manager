@@ -18,6 +18,7 @@ test('authenticated bootstrap produces complete, syntactically valid application
  await vm.runInNewContext(bootstrap,context,{filename:'cloud-bootstrap.js'});
  assert.ok(rendered.length>app.length,'application was written after authentication: '+elements.status.textContent);
  assert.ok(rendered.includes('function visibleActivities()'),'weekly activities remain present');
+ assert.match(rendered,/function inferredNucleus\(record\)/,'the exported nucleus fallback remains defined');
  assert.ok(!rendered.includes('Warning: truncated output'),'tool output must never become source code');
  let count=0;
  for(const match of rendered.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
