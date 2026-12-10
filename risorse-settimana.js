@@ -7,7 +7,7 @@ function matrix(ctx,people,dates,filters={}){
  const start=clock(b.start),end=clock(b.end),previous=b.start.getDate()!==b.end.getDate()&&code==='N',key=JSON.stringify([p.nucleus,code,start,end,previous]);
  if(!rows.has(key))rows.set(key,{nucleus:p.nucleus,code,start,end,previous,cells:dates.map(date=>({date,present:0,occupied:0,free:0,inActivity:0,otherOccupied:0}))});
  const cell=rows.get(key).cells[dates.indexOf(date)];cell.present++;const check=ctx.check(p.id,{date,shiftCode:code,start,end});if(check.available)cell.free++;else{cell.occupied++;if((check.conflicts||[]).some(c=>c.kind==='activity'))cell.inActivity++;else cell.otherOccupied++;}
- }}return [...rows.values()].filter(r=>!filters.availableOnly||r.cells.some(c=>c.free)).sort((a,b)=>a.nucleus.localeCompare(b.nucleus,'it')||a.start.localeCompare(b.start)||a.code.localeCompare(b.code));
+ }}return [...rows.values()].filter(r=>!filters.availableOnly||r.cells.some(c=>c.free||(r.code==='MF'&&c.present))).sort((a,b)=>a.nucleus.localeCompare(b.nucleus,'it')||a.start.localeCompare(b.start)||a.code.localeCompare(b.code));
 }
 function selection(ctx,people,slot){
  const clock=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
@@ -15,7 +15,7 @@ function selection(ctx,people,slot){
  if(p.active===false||p.nucleus!==slot.nucleus||slot.team&&String(p.team||'')!==slot.team||slot.person&&String(p.id)!==slot.person)return false;
  const r=ctx.record(p.id,slot.date);if(!r||r.effective!==slot.code)return false;
  const b=ctx.shiftBounds(slot.date,r.effective,r.actualStart,r.actualEnd);
- return b&&clock(b.start)===slot.start&&clock(b.end)===slot.end&&ctx.check(p.id,{date:slot.date,shiftCode:slot.code,start:slot.start,end:slot.end}).available;
+ return b&&clock(b.start)===slot.start&&clock(b.end)===slot.end&&(slot.code==='MF'||ctx.check(p.id,{date:slot.date,shiftCode:slot.code,start:slot.start,end:slot.end}).available);
  }).map(p=>String(p.id)))];
 }
 const api={matrix,selection};if(typeof module==='object'&&module.exports)module.exports=api;else root.UMTEWeeklyResources=api;
