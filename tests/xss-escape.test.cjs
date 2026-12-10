@@ -1,0 +1,5 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const html=fs.readFileSync(require('node:path').join(__dirname,'../app.html'),'utf8');
+test('nucleus option labels escaped',()=>assert.ok(!html.includes('<option>${n}</option>')));
+test('known unsafe attribute interpolation absent',()=>{for(const k of ['record.id','record.person.id'])assert.ok(!html.includes('="${'+k+'}"'));});
+test('escapeHtml encodes markup and double quotes',()=>{const f=html.match(/function escapeHtml[^\n]+/)[0];const escape=vm.runInNewContext('('+f+')');assert.equal(escape('<img src=x onerror="x">&'),'&lt;img src=x onerror=&quot;x&quot;&gt;&amp;');});
+test('notification UI does not use HTML injection sinks',()=>{const s=fs.readFileSync(require('node:path').join(__dirname,'../centro-notifiche-ui.js'),'utf8');assert.doesNotMatch(s,/\.innerHTML\s*=|\.insertAdjacentHTML\(|document\.write\(/);});

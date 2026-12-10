@@ -21,6 +21,7 @@ window.UMTECloudApplyEnergyMaintenance=result=>{
  revision=Number(result.revision);
  shared.revision=revision;
  rawSet.call(localStorage,key,JSON.stringify(latest));
+ try{window.UMTEAuthorizedState?.scheduleRefresh(revision);}catch{}
  document.dispatchEvent(new CustomEvent('umte-energy-maintenance-saved',{detail:{changed:result.changed,revision}}));
  return true;
 };
@@ -75,6 +76,7 @@ const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variati
      box().append(reload);
      document.body.dataset.sharedSaveNeedsReload='1';
    }else box().textContent='Salvato nell’archivio condiviso';
+   try{window.UMTEAuthorizedState?.scheduleRefresh(revision);}catch{}
  }catch(e){
    failed=true;showRecovery(e.message);
  }finally{pending--;}

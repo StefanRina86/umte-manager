@@ -109,7 +109,7 @@ export const teamScopedRoles=['chief','preposto','viewer'];
 export const permissions={owner:['requestsManage','variation','competenceCreate','approve','archive','safetyManage','schedulePeopleEvents','activityEdit','activityPublish','activityApprove','diaryEdit','adminManage','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports'],specialist:['variation','competenceCreate','approve','archive','safetyManage','schedulePeopleEvents','activityEdit','activityPublish','activityApprove','diaryEdit','adminManage','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports'],administrative:['variation','competenceCreate','archive','safetyManage','schedulePeopleEvents','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports','diaryEdit'],chief:['variation','competenceCreate','activityEdit','activityPublish','diaryEdit','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports'],preposto:['competenceCreate','diaryEdit','viewShifts','viewActivities','viewReports'],viewer:['viewShifts','viewActivities']};
 const allowed={leaveRequests:'variation',leaveCampaigns:'approve',variations:'variation',competencies:'competenceCreate',trainingCompletions:'schedulePeopleEvents',courseCatalogOverrides:'schedulePeopleEvents',trainingEvents:'schedulePeopleEvents',medicalAppointments:'schedulePeopleEvents',activities:'activityEdit',activityDiary:'diaryEdit',activityPublications:'activityPublish',safetyRecords:'safetyManage',peopleRecords:'adminManage',manualLocations:'adminManage',shiftRules:'adminManage',theoreticalRules:'adminManage',rotationJumps:'adminManage',ruleConfig:'adminManage',presenceImportVersion:'adminManage',presenceImportHistory:'adminManage',auditLog:'adminManage',activityCatalog:'activityEdit',odlCatalog:'activityEdit',locationCatalog:'activityEdit'};
 export function visibleState(data,user){
- const d=structuredClone(data),role=user.role,scoped=teamScopedRoles.includes(role);
+ const d=structuredClone(data),role=user.role,scoped=!['owner','specialist','administrative'].includes(role);
  if(!(permissions[role]||[]).includes('schedulePeopleEvents'))d.medicalAppointments=(d.medicalAppointments||[]).map(({id,personId,date,start,end,visibilityFrom})=>({id,personId,date,start,end,visibilityFrom}));
  if(role!=='owner')delete d.maintenanceHistory;
  if(role!=='owner')d.operationalRequests=(d.operationalRequests||[]).filter(r=>r.createdByUserId===user.user_id);
@@ -136,7 +136,7 @@ export function visibleState(data,user){
 }
 export function visibleBaseline(baseline,data,user){
  const b=structuredClone(baseline);
- if(!teamScopedRoles.includes(user.role))return b;
+ if(['owner','specialist','administrative'].includes(user.role))return b;
  if(user.role==='chief'){b.safetyRecords=[];b.trainingRecords=[];const out={};for(const key of ['meta','people','rules','safetyRecords','shiftCodes','shiftDefinitions','shiftPeople','shifts','trainingDictionaries','trainingRecords'])if(Object.prototype.hasOwnProperty.call(b,key))out[key]=b[key];return out;}
  const ids=teamMembers(data,user),index=new Map(),filtered=[];
  for(let i=0;i<(b.shiftPeople||[]).length;i++){

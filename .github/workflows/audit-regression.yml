@@ -1,0 +1,29 @@
+name: Audit regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [audit/checkpoint3-integration]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright jszip
+      - run: npx playwright install --with-deps chromium
+      - run: node --check centro-notifiche-regole.js && node --check centro-notifiche-ui.js && node --check cloud-bootstrap.js
+      - run: printf '%s\n' tests/*.test.cjs
+      - name: Extract original authorization rules for equivalence test
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          git show FETCH_HEAD:supabase/functions/umte-manager-api/index.ts > "$RUNNER_TEMP/umte-edge-base.ts"
+      - run: node --test tests/*.test.cjs
+        env:
+          UMTE_ROOT: ${{ github.workspace }}
+          UMTE_EDGE_BASE: ${{ runner.temp }}/umte-edge-base.ts
