@@ -1,4 +1,4 @@
-(()=>{const shared=window.UMTE_SHARED,key='umte-manager-v01',rawSet=Storage.prototype.setItem;rawSet.call(localStorage,key,JSON.stringify(shared.data));let baseline=structuredClone(shared.data),revision=shared.revision,queue=Promise.resolve(),failed=false,requiresReload=false,pending=0;window.UMTECloudCanRunEnergyMaintenance=()=>!pending&&!failed&&!requiresReload;
+(()=>{const shared=window.UMTE_SHARED,key='umte-manager-v01',rawSet=Storage.prototype.setItem;rawSet.call(localStorage,key,JSON.stringify(shared.data));let baseline=structuredClone(shared.data),revision=shared.revision,localBaseline=structuredClone(shared.data),queue=Promise.resolve(),failed=false,requiresReload=false,pending=0;window.UMTECloudCanRunEnergyMaintenance=()=>!pending&&!failed&&!requiresReload;
 window.UMTECloudCurrentRevision=()=>revision;
 window.UMTECloudApplyEnergyMaintenance=result=>{
  if(pending||failed||requiresReload||!result?.ok||!Number.isFinite(Number(result.revision))||Number(result.revision)<=revision)return false;
@@ -41,9 +41,9 @@ if(Array.isArray(target.variations)){
  }
  if(normalized)rawSet.call(localStorage,key,JSON.stringify(target));
 }
-const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variations','competencies','trainingCompletions','courseCatalogOverrides','trainingEvents','medicalAppointments','activities','activityDiary','activityPublications','safetyRecords','peopleRecords','manualLocations','shiftRules','theoreticalRules','rotationJumps','ruleConfig','presenceImportVersion','presenceImportHistory','auditLog','activityCatalog','odlCatalog','locationCatalog','operationalRequests'],administrative:['leaveRequests','activities','activityDiary','variations','competencies','trainingCompletions','courseCatalogOverrides','trainingEvents','medicalAppointments','safetyRecords','peopleRecords','auditLog','operationalRequests'],chief:['leaveRequests','variations','competencies','activities','activityDiary','activityPublications','activityCatalog','odlCatalog','locationCatalog','auditLog','operationalRequests'],preposto:['leaveRequests','competencies','activityDiary','activities','operationalRequests'],viewer:['operationalRequests']}[shared.user.role]||[];if(shared.user.role!=='owner')for(const r of target.operationalRequests||[])if(!r.createdByUserId){r.createdByUserId=shared.user.id;r.status='new';}pending++;queue=queue.then(async()=>{
+const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variations','competencies','trainingCompletions','courseCatalogOverrides','trainingEvents','medicalAppointments','activities','activityDiary','activityPublications','safetyRecords','peopleRecords','manualLocations','shiftRules','theoreticalRules','rotationJumps','ruleConfig','presenceImportVersion','presenceImportHistory','auditLog','activityCatalog','odlCatalog','locationCatalog','operationalRequests'],administrative:['leaveRequests','activities','activityDiary','variations','competencies','trainingCompletions','courseCatalogOverrides','trainingEvents','medicalAppointments','safetyRecords','peopleRecords','auditLog','operationalRequests'],chief:['leaveRequests','variations','competencies','activities','activityDiary','activityPublications','activityCatalog','odlCatalog','locationCatalog','auditLog','operationalRequests'],preposto:['leaveRequests','competencies','activityDiary','activities','operationalRequests'],viewer:['operationalRequests']}[shared.user.role]||[];if(shared.user.role!=='owner')for(const r of target.operationalRequests||[])if(!r.createdByUserId){r.createdByUserId=shared.user.id;r.status='new';}const previousLocal=localBaseline;localBaseline=structuredClone(target);pending++;queue=queue.then(async()=>{
  const patch={};
- for(const k of Object.keys(target))if(k!=='auditLog'&&(shared.user.role==='owner'||writable.includes(k))&&JSON.stringify(target[k])!==JSON.stringify(baseline[k]))patch[k]=target[k];
+ for(const k of Object.keys(target))if(k!=='auditLog'&&(shared.user.role==='owner'||writable.includes(k))&&JSON.stringify(target[k])!==JSON.stringify(previousLocal[k]))patch[k]=target[k];
  if(failed){pending--;return;}
  if(requiresReload){
    if(Object.keys(patch).length){failed=true;showRecovery('Una modifica successiva è rimasta sul dispositivo mentre era necessario aggiornare i dati.');}
@@ -52,8 +52,9 @@ const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variati
  if(!Object.keys(patch).length){pending--;return;}
  box().textContent='Salvataggio condiviso in corso…';
  try{
+   const rebased=window.UMTEConflict.reconcile({baseline:previousLocal,remote:baseline,patch});if(!rebased.safe)throw Error('Conflitto: '+rebased.conflicting.join('; '));
    const outcome=await window.UMTEConflict.saveWithSafeRetry({
-    revision,baseline,patch,
+    revision,baseline,patch:rebased.patch,
     save:async ({revision:attemptRevision,patch:attemptPatch})=>{
       const r=await fetch('/api/state',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({revision:attemptRevision,patch:attemptPatch})});
       let data={};try{data=await r.json();}catch{}
@@ -66,16 +67,9 @@ const writable={owner:null,specialist:['leaveRequests','leaveCampaigns','variati
     }
    });
    revision=outcome.result.revision;
-   baseline=structuredClone(target);
-   const serverGeneratedFields=Object.keys(patch).some(k=>k==='activityDiary'||k==='operationalRequests'||k==='trainingEvents'||k==='activityPublications'&&shared.user.role==='chief');
-   if(outcome.retried||serverGeneratedFields){
-     requiresReload=true;
-     box().textContent=outcome.retried?'Salvataggio riuscito dopo un conflitto. Aggiorna il gestionale prima di altre modifiche. ':'Salvato nell’archivio condiviso. Aggiorna il gestionale prima di altre modifiche per caricare i dati completati dal server. ';
-     const reload=document.createElement('button');reload.type='button';reload.textContent='Aggiorna adesso';
-     reload.onclick=()=>location.reload();
-     box().append(reload);
-     document.body.dataset.sharedSaveNeedsReload='1';
-   }else {const notice=box();notice.textContent='✓ Salvataggio online riuscito';notice.style.background='#e8f5e9';setTimeout(()=>{if(notice.textContent==='✓ Salvataggio online riuscito')notice.remove();},4000);}
+   const response=await fetch('/api/state');if(!response.ok)throw Error('Salvataggio riuscito, ma sincronizzazione non riuscita');const fresh=await response.json();if(!fresh.data||fresh.revision===undefined)throw Error('Risposta sincronizzazione incompleta');baseline=structuredClone(fresh.data);revision=fresh.revision;shared.revision=revision;shared.data=structuredClone(fresh.data);
+   if(pending===1){const live=window.UMTELeave?.state;if(live)for(const [k,v] of Object.entries(fresh.data))live[k]=structuredClone(v);localBaseline=structuredClone(fresh.data);rawSet.call(localStorage,key,JSON.stringify(fresh.data));window.UMTECloudRefreshLive?.();}
+   const notice=box();notice.textContent='✓ Salvataggio online riuscito';notice.style.background='#e8f5e9';setTimeout(()=>{if(notice.textContent==='✓ Salvataggio online riuscito')notice.remove();},4000);
    try{window.UMTEAuthorizedState?.scheduleRefresh(revision);}catch{}
  }catch(e){
    failed=true;showRecovery(e.message);
