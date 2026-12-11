@@ -207,7 +207,7 @@
         <div class="page-heading"><div><span class="eyebrow">Archivio</span><h1>Personale, abilitazioni e sicurezza</h1></div><button id="printAbilityReport" class="button secondary" type="button">Stampa / PDF report filtrato</button></div>
         <div class="toolbar"><label>Area<select id="peopleAreaMode"><option value="operational">Abilitazioni operative</option><option value="safety">Sicurezza e nomine</option></select></label></div>
         <div id="peopleOperationalPanel">
-        <div class="toolbar"><label>Nucleo<select id="peopleNucleus"><option value="">Tutti i nuclei e ufficio</option></select></label><label>Validità<select id="peopleValidity"><option value="">Tutti gli stati</option><option value="expired">Scadute / KO</option><option value="expiring">In scadenza entro 6 mesi</option><option value="valid">Valide</option><option value="missing">Non presenti nel report</option></select></label><label>Cerca<input id="peopleSearch" type="search" placeholder="Nome, CID o qualifica"></label></div>
+        <div class="toolbar"><label>Nucleo<select id="peopleNucleus"><option value="">Tutti i nuclei e ufficio</option></select></label><label>Validità<select id="peopleValidity"><option value="">Tutti gli stati</option><option value="expired">Scadute o KO</option><option value="ko">Esiti KO</option><option value="dated-expired">Scadute per data</option><option value="expiring">In scadenza entro 6 mesi</option><option value="valid">Valide</option><option value="missing">Non presenti nel report</option></select></label><label>Cerca<input id="peopleSearch" type="search" placeholder="Nome, CID o qualifica"></label></div>
         <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>Dipendente</th><th>CID</th><th>Telefono e mail</th><th>Nucleo</th><th>Qualifica</th><th>Squadra</th><th>Validità</th><th>Prima scadenza</th><th>Dettaglio</th><th>Libretto formativo</th></tr></thead><tbody id="peopleBody"></tbody></table></div></div>
         </div>
 
@@ -917,6 +917,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function renderPersonnelEvents(){if(!can('schedulePeopleEvents'))return;const month=el('personnelEventMonth').value||initialDate.slice(0,7),from=month+'-01',monthDate=parseDate(from),last=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0,12),to=last.toISOString().slice(0,10),nucleus=el('personnelEventNucleus').value,type=el('personnelEventType').value,q=el('personnelEventSearch').value.trim().toLowerCase(),courses=state.trainingEvents.filter(event=>event.endDate>=from&&event.startDate<=to),medical=state.medicalAppointments.filter(event=>event.date>=from&&event.date<=to);let records=[...courses,...medical].filter(event=>{if(type&&event.type!==type)return false;const people=event.type==='course'?(event.personIds||[]).map(id=>personMap.get(String(id))).filter(Boolean).sort(comparePersonnelRows):[personMap.get(String(event.personId))].filter(Boolean);if(nucleus&&!people.some(person=>person.nucleus===nucleus))return false;const text=[event.title,event.location,event.reference,...people.map(person=>person.displayName),...people.map(person=>person.id)].join(' ').toLowerCase();return!q||text.includes(q);}).sort((a,b)=>(a.startDate||a.date).localeCompare(b.startDate||b.date)||String(a.title||'').localeCompare(String(b.title||'')));el('eventCourseCount').textContent=courses.length;el('eventParticipantCount').textContent=new Set(courses.flatMap(event=>event.personIds||[]).map(String)).size;el('eventMedicalCount').textContent=medical.length;el('eventShiftChangeCount').textContent=[...courses,...medical].reduce((sum,event)=>sum+(event.generatedVariationCount||0),0);el('personnelEventBody').innerHTML=records.map(event=>{if(event.type==='course'){const people=(event.personIds||[]).map(id=>personMap.get(String(id))).filter(Boolean).sort(comparePersonnelRows),names=people.slice(0,3).map(person=>person.displayName).join(' · '),nucleiText=[...new Set(people.map(person=>person.nucleus))].join(', ');return`<tr><td><span class="event-kind">Corso</span></td><td><strong>${fmtFull.format(parseDate(event.startDate))}${event.endDate!==event.startDate?' – '+fmtFull.format(parseDate(event.endDate)):''}</strong><span class="cell-meta">${escapeHtml(event.start||'08:30')}–${escapeHtml(event.end||'17:06')} · ${event.dayShifts?.some(d=>d.keepShift)?(event.dayShifts.every(d=>d.keepShift)?'Turni mantenuti':'Turni mantenuti / MF'):'MF'}</span></td><td><strong>${escapeHtml(event.title)}</strong><span class="cell-meta">${escapeHtml(event.location||'Sede non indicata')}</span></td><td>${escapeHtml(names||'Nessun partecipante')}${people.length>3?` <span class="tag more">+${people.length-3}</span>`:''}</td><td>${escapeHtml(nucleiText||'—')}</td><td>${event.generatedVariationCount||0} variazioni</td><td>${event.updatedAt?new Date(event.updatedAt).toLocaleString('it-IT'):new Date(event.createdAt).toLocaleString('it-IT')}<span class="cell-meta">${escapeHtml(event.updatedBy||event.createdBy||'')}</span></td><td><div class="event-actions"><button data-edit-course="${escapeHtml(event.id)}">Modifica</button><button class="danger" data-delete-course="${escapeHtml(event.id)}">Elimina</button></div></td></tr>`;}const person=personMap.get(String(event.personId));return`<tr><td><span class="event-kind medical">Visita sanitaria</span></td><td><strong>${fmtFull.format(parseDate(event.date))}</strong><span class="cell-meta">${escapeHtml(event.start||'—')}${event.end?' – '+escapeHtml(event.end):''}</span></td><td><strong>Sorveglianza sanitaria</strong><span class="cell-meta">${escapeHtml(event.location||'Sede non indicata')}${event.reference?' · '+escapeHtml(event.reference):''}</span></td><td><strong>${escapeHtml(person?.displayName||event.personId)}</strong><span class="cell-meta">CID ${escapeHtml(person?.id||event.personId)}</span></td><td>${escapeHtml(person?.nucleus||'—')}</td><td>${event.generatedVariationCount||0} variazioni<span class="cell-meta">Visibile dal ${fmtFull.format(parseDate(event.visibilityFrom))}</span></td><td>${event.updatedAt?new Date(event.updatedAt).toLocaleString('it-IT'):new Date(event.createdAt).toLocaleString('it-IT')}<span class="cell-meta">${escapeHtml(event.updatedBy||event.createdBy||'')}</span></td><td><div class="event-actions"><button data-edit-medical="${escapeHtml(event.id)}">Modifica</button><button class="danger" data-delete-medical="${escapeHtml(event.id)}">Elimina</button></div></td></tr>`;}).join('')||'<tr><td colspan="8"><div class="empty">Nessun corso o visita sanitaria per i filtri selezionati.</div></td></tr>';}
 
   function validityActivePrefixes(validity){return['role','fitness','exercise','maintenance'];}
+  function validityRequirementState(outcome,expiry,asOf=todayLocal){
+    const value=String(outcome||'').trim().toUpperCase();
+    if(value==='KO')return'ko';
+    const due=expiry?Date.parse(expiry+'T00:00:00Z'):NaN,asOfTime=Date.parse(asOf+'T00:00:00Z');
+    const daysLeft=(due-asOfTime)/864e5;
+    if(daysLeft<0)return'dated-expired';
+    if(!value||!Number.isFinite(daysLeft))return'missing';
+    return daysLeft<=warningDays?'expiring':'valid';
+  }
+  function validityRequirementStates(validity,asOf=todayLocal){
+    return validityActivePrefixes(validity).map(prefix=>validityRequirementState(validity[prefix+'Outcome'],validity[prefix+'Expiry'],asOf));
+  }
+  function validityIssueLabel(states){
+    const ko=states.includes('ko'),expired=states.includes('dated-expired');
+    return ko&&expired?'KO e scadenze':ko?'KO':expired?'Scaduta':'';
+  }
+  function personValidityFilter(person,filter){
+    if(!filter)return true;
+    if(filter==='ko'||filter==='dated-expired')return (person.validities||[]).some(record=>validityRequirementStates(record).includes(filter));
+    return personValidityState(person)===filter;
+  }
   function personValidityState(person){if(!person.validities?.length)return'missing';const states=person.validities.map(v=>validityRecordState(v));return states.includes('expired')?'expired':states.includes('missing')?'missing':states.includes('expiring')?'expiring':'valid';}
   function personCurrentExpiry(person){const dates=(person.validities||[]).flatMap(v=>validityActivePrefixes(v).map(prefix=>v[prefix+'Expiry']).filter(Boolean)).filter(value=>parseDate(value)>=new Date(new Date().setHours(0,0,0,0))).sort();return dates[0]||'';}
   function renderMetrics(){
@@ -1035,33 +1056,34 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function renderPeople(){
     ensureTrainingData();
     const nucleus=el('peopleNucleus').value,validity=el('peopleValidity').value,q=el('peopleSearch').value.toLowerCase();
-    const people=source.people.filter(p=>(!nucleus||p.nucleus===nucleus)&&(!validity||personValidityState(p)===validity)&&(!q||(p.displayName+' '+p.id+' '+(p.phone||'')+' '+(p.email||'')+' '+p.qualification).toLowerCase().includes(q))).sort((a,b)=>a.nucleus.localeCompare(b.nucleus)||a.surname.localeCompare(b.surname));
-    const statusLabel={expired:'Scaduta / KO',expiring:'In scadenza',valid:'Valida',missing:'Dati da verificare'};
+    const people=source.people.filter(p=>(!nucleus||p.nucleus===nucleus)&&personValidityFilter(p,validity)&&(!q||(p.displayName+' '+p.id+' '+(p.phone||'')+' '+(p.email||'')+' '+p.qualification).toLowerCase().includes(q))).sort((a,b)=>a.nucleus.localeCompare(b.nucleus)||a.surname.localeCompare(b.surname));
+    const statusLabel={expiring:'In scadenza',valid:'Valida',missing:'Dati da verificare'};
     const statusClass={expired:'red',expiring:'amber',valid:'green',missing:'missing'};
-    el('peopleBody').innerHTML=people.map(p=>{const courses=trainingByPerson.get(String(p.id))||[],validityState=personValidityState(p),currentExpiry=personCurrentExpiry(p);return`<tr><td><strong>${escapeHtml(p.displayName)}</strong></td><td>${escapeHtml(p.id)}</td><td>${personnelContactsHtml(p)}</td><td>${escapeHtml(p.nucleus)}</td><td>${escapeHtml(p.qualification)}</td><td>${p.team?'Squadra '+p.team:'—'}</td><td><span class="status ${statusClass[validityState]}">${statusLabel[validityState]}</span></td><td>${currentExpiry?fmtFull.format(parseDate(currentExpiry)):'—'}</td><td><div class="table-actions"><button class="detail-button" data-person-contact="${escapeHtml(p.id)}">Contatti</button><button class="detail-button" data-person-validity="${escapeHtml(p.id)}">${p.validities.length} abilitazioni</button><button class="detail-button" data-person-roles="${escapeHtml(p.id)}">Ruoli</button></div></td><td><button class="detail-button" data-person-training="${escapeHtml(p.id)}" ${courses.length?'':'disabled'}>${courses.length?courses.length+' attività':'Non disponibile'}</button></td></tr>`;}).join('')||'<tr><td colspan="10"><div class="empty">Nessun risultato</div></td></tr>';
+    el('peopleBody').innerHTML=people.map(p=>{const courses=trainingByPerson.get(String(p.id))||[],validityState=personValidityState(p),currentExpiry=personCurrentExpiry(p),reason=statusLabel[validityState]||validityIssueLabel(p.validities.flatMap(v=>validityRequirementStates(v)));return`<tr><td><strong>${escapeHtml(p.displayName)}</strong></td><td>${escapeHtml(p.id)}</td><td>${personnelContactsHtml(p)}</td><td>${escapeHtml(p.nucleus)}</td><td>${escapeHtml(p.qualification)}</td><td>${p.team?'Squadra '+p.team:'—'}</td><td><span class="status ${statusClass[validityState]}">${reason}</span></td><td>${currentExpiry?fmtFull.format(parseDate(currentExpiry)):'—'}</td><td><div class="table-actions"><button class="detail-button" data-person-contact="${escapeHtml(p.id)}">Contatti</button><button class="detail-button" data-person-validity="${escapeHtml(p.id)}">${p.validities.length} abilitazioni</button><button class="detail-button" data-person-roles="${escapeHtml(p.id)}">Ruoli</button></div></td><td><button class="detail-button" data-person-training="${escapeHtml(p.id)}" ${courses.length?'':'disabled'}>${courses.length?courses.length+' attività':'Non disponibile'}</button></td></tr>`;}).join('')||'<tr><td colspan="10"><div class="empty">Nessun risultato</div></td></tr>';
   }
   function validityCell(outcome,expiry){
     if(!outcome&&!expiry)return '—';
-    const today=new Date();today.setHours(0,0,0,0);
-    const expiryDate=expiry?parseDate(expiry):null;if(expiryDate)expiryDate.setHours(0,0,0,0);
-    const expired=outcome==='KO'||(expiryDate&&expiryDate<today);
-    const soon=expiryDate&&!expired&&((expiryDate-today)/864e5)<=warningDays;
-    return`<div class="validity-cell"><span class="status ${expired?'red':soon?'amber':'green'}">${outcome||'—'}</span><span class="validity-date">${expiry?fmtFull.format(parseDate(expiry)):'senza data'}</span></div>`;
+    const value=String(outcome||'').trim(),state=validityRequirementState(value,expiry);
+    const labels={ko:'KO','dated-expired':'Scaduta',missing:'Da verificare',expiring:'In scadenza',valid:value||'Valida'};
+    const colors={ko:'red','dated-expired':'red',missing:'missing',expiring:'amber',valid:'green'};
+    const date=expiry?parseDate(expiry):null,detail=date&&!Number.isNaN(date.getTime())?fmtFull.format(date):'senza data';
+    const label=labels[state],source=value&&value.toUpperCase()!==label.toUpperCase()?' · Esito: '+escapeHtml(value):'';
+    return `<div class="validity-cell"><span class="status ${colors[state]}">${escapeHtml(label)}</span><span class="validity-date">${detail}${source}</span></div>`;
   }
   function openValidity(personId){
     const p=personMap.get(String(personId));if(!p)return;
     el('validityDialog').dataset.personId=personId;
-    const labels={expired:'Scaduta / KO',expiring:'In scadenza entro 6 mesi',valid:'Tutte valide',missing:'Dati da verificare'};
+    const labels={expiring:'In scadenza entro 6 mesi',valid:'Tutte valide',missing:'Dati da verificare'};
     const classes={expired:'red',expiring:'amber',valid:'green',missing:'missing'};
     el('validityTitle').textContent=p.displayName;
-    const validityState=personValidityState(p),currentExpiry=personCurrentExpiry(p);el('validitySummary').innerHTML=`<span class="status ${classes[validityState]}">${labels[validityState]}</span><strong>${p.validities.length} certificazioni operative</strong>${currentExpiry?`<span>Prima scadenza corrente: ${fmtFull.format(parseDate(currentExpiry))}</span>`:''}`;
+    const validityState=personValidityState(p),currentExpiry=personCurrentExpiry(p);el('validitySummary').innerHTML=`<span class="status ${classes[validityState]}">${labels[validityState]||validityIssueLabel(p.validities.flatMap(v=>validityRequirementStates(v)))}</span><strong>${p.validities.length} certificazioni operative</strong>${currentExpiry?`<span>Prima scadenza corrente: ${fmtFull.format(parseDate(currentExpiry))}</span>`:''}`;
     el('validityBody').innerHTML=p.validities.map(v=>`<tr><td><strong>${escapeHtml(window.UMTEQualifications.validity(v).label)}</strong><small class="cell-meta">${escapeHtml(window.UMTEQualifications.validity(v).kind)} · ${escapeHtml(v.code)}</small>${can('adminManage')?`<button class="detail-button" data-edit-ability="${escapeHtml(v.code)}">Modifica</button>`:''}</td><td>${validityCell(v.roleOutcome,v.roleExpiry)}</td><td>${validityCell(v.fitnessOutcome,v.fitnessExpiry)}</td><td>${validityCell(v.exerciseOutcome,v.exerciseExpiry)}</td><td>${validityCell(v.maintenanceOutcome,v.maintenanceExpiry)}</td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Il dipendente non è presente nel report di validità caricato.</div></td></tr>';
     el('modalBackdrop').hidden=false;el('validityDialog').showModal();
   }
   function validityRecordState(validity,asOf=todayLocal){
-    const today=parseDate(asOf);today.setHours(0,0,0,0);let expiring=false,missing=false;
-    for(const prefix of validityActivePrefixes(validity)){const outcome=String(validity[prefix+'Outcome']||'').toUpperCase(),dateValue=validity[prefix+'Expiry'];if(outcome==='KO')return'expired';if(!outcome||!dateValue)missing=true;if(dateValue){const date=parseDate(dateValue),daysLeft=(date-today)/864e5;if(daysLeft<0)return'expired';if(daysLeft<=warningDays)expiring=true;}}
-    return missing?'missing':expiring?'expiring':'valid';
+    const states=validityRequirementStates(validity,asOf);
+    if(states.includes('ko')||states.includes('dated-expired'))return'expired';
+    return states.includes('missing')?'missing':states.includes('expiring')?'expiring':'valid';
   }
   function roleEligibility(person,definition,asOf=todayLocal){
     const matches=(code,pattern)=>window.UMTEQualifications.matches?window.UMTEQualifications.matches(code,pattern):String(code).includes(pattern);
@@ -1248,7 +1270,22 @@ async function exportAccountingTemplate(type){try{const {from,to}=accountingPeri
   function exportRP(){return exportAccountingTemplate('rp');}
   function exportOvertime(){return exportAccountingTemplate('overtime');}
   function timeDifference(start,end){if(!start||!end)return'';let minutesEnd=minutes(end),minutesStart=minutes(start);if(minutesEnd<minutesStart)minutesEnd+=1440;const total=minutesEnd-minutesStart;return`${Math.floor(total/60)}:${String(total%60).padStart(2,'0')}`;}
-  function printAbilityReport(){const nucleus=el('peopleNucleus').value,status=el('peopleValidity').value,q=el('peopleSearch').value.trim().toLowerCase(),people=source.people.filter(person=>(!nucleus||person.nucleus===nucleus)&&(!status||personValidityState(person)===status)&&(!q||(person.displayName+' '+person.id+' '+person.qualification).toLowerCase().includes(q))),labels={valid:'Valida',expiring:'In scadenza entro 6 mesi',expired:'Scaduta / KO',missing:'Dati da verificare'},rows=[];people.forEach(person=>{if(!person.validities?.length)rows.push([person.displayName,person.id,person.nucleus,person.qualification,'—','—',labels.missing]);else person.validities.forEach(validity=>rows.push([person.displayName,person.id,person.nucleus,window.UMTEQualifications.validity(validity).label+' · '+validity.code,validity.roleExpiry||'—',validity.maintenanceExpiry||validity.exerciseExpiry||'—',labels[personValidityState(person)]]));});printHtmlReport('Report abilitazioni operative',['Dipendente','CID','Nucleo','Abilitazione','Scadenza ruolo','Mantenimento / esercizio','Stato'],rows,`Filtro: ${nucleus||'tutti i nuclei'} · ${status?labels[status]:'tutti gli stati'}`);}
+  function printAbilityReport(){
+    const nucleus=el('peopleNucleus').value,filter=el('peopleValidity').value,q=el('peopleSearch').value.trim().toLowerCase();
+    const people=source.people.filter(person=>(!nucleus||person.nucleus===nucleus)&&personValidityFilter(person,filter)&&(!q||(person.displayName+' '+person.id+' '+(person.phone||'')+' '+(person.email||'')+' '+person.qualification).toLowerCase().includes(q)));
+    const labels={valid:'Valida',expiring:'In scadenza entro 6 mesi',expired:'Scadute o KO',missing:'Dati da verificare',ko:'Esiti KO','dated-expired':'Scadute per data'};
+    const rows=[];
+    for(const person of people){
+      const identity=[person.displayName,person.id,person.nucleus];
+      if(!person.validities?.length){rows.push([...identity,'—','—','—',labels.missing]);continue;}
+      for(const validity of person.validities){
+        const states=validityRequirementStates(validity),status=validityRecordState(validity);
+        if(['ko','dated-expired'].includes(filter)?!states.includes(filter):filter&&status!==filter)continue;
+        rows.push([...identity,window.UMTEQualifications.validity(validity).label+' · '+validity.code,validity.roleExpiry||'—',validity.maintenanceExpiry||validity.exerciseExpiry||'—',validityIssueLabel(states)||labels[status]]);
+      }
+    }
+    printHtmlReport('Report abilitazioni operative',['Dipendente','CID','Nucleo','Abilitazione','Scadenza ruolo','Mantenimento / esercizio','Stato'],rows,`Filtro: ${nucleus||'tutti i nuclei'} · ${filter?labels[filter]:'tutti gli stati'}`);
+  }
   function printSafetyReport(){const nucleus=el('safetyNucleus').value,type=el('safetyCategory').value,status=el('safetyStatus').value,q=el('safetySearch').value.trim().toLowerCase(),labels={valid:'Regolare',expiring:'In scadenza entro 6 mesi',expired:'Scaduta',incomplete:'Dati da completare'},rows=state.safetyRecords.map(record=>({...record,person:personMap.get(String(record.personId)),status:safetyState(record)})).filter(record=>record.person&&(!nucleus||record.person.nucleus===nucleus)&&(!type||record.type===type)&&(!status||record.status===status)&&(!q||(record.person.displayName+' '+record.document+' '+record.notes).toLowerCase().includes(q))).map(record=>[record.person.displayName,record.person.nucleus,(safetyTypeMap.get(record.type)||safetyTypeMap.get('other')).label,record.kind,record.issued||'—',record.noExpiry?'Nessuna automatica':record.expiry||'—',labels[record.status]]);printHtmlReport('Report qualifiche e formazione sicurezza',['Dipendente','Nucleo','Qualifica / corso','Tipologia','Decorrenza','Scadenza / verifica','Stato'],rows,`Filtro: ${nucleus||'tutti i nuclei'} · ${status?labels[status]:'tutti gli stati'}`);}
   function openSafety(recordId){
     if(!can('safetyManage')){toast('Il profilo attuale non può modificare questo archivio');return;}el('safetyForm').reset();el('safetyRecordId').value='';el('safetyDialogTitle').textContent='Nuova registrazione';

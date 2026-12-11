@@ -19,7 +19,7 @@ function extractFn(src,name){
  for(;j<src.length;j++){const c=src[j];if(c==='{')depth++;else if(c==='}'){depth--;if(depth===0)return src.slice(start,j+1);}}
  throw new Error('parentesi non bilanciate: '+name);
 }
-const realSources=()=>['parseDate','validityActivePrefixes','validityRecordState','safetyState'].map(n=>extractFn(app,n)).join('\n');
+const realSources=()=>['parseDate','validityActivePrefixes','validityRequirementState','validityRequirementStates','validityRecordState','safetyState'].map(n=>extractFn(app,n)).join('\n');
 function realEngine(asOfToday){
  const ctx=vm.createContext({});
  vm.runInContext(`var warningDays=180;var todayLocal='${asOfToday}';${realSources()}`,ctx);

@@ -102,6 +102,43 @@
   #shifts #leavePanel:not([open]) summary {min-height:36px;align-content:center}
   #activities .activity-summary {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
   #activities .activity-summary>article {padding:8px;min-width:0}
+  #peopleOperationalPanel table, #validityDialog table, #medicalDeadlinesDialog table {
+    display:block;width:100%;min-width:0!important;
+  }
+  #peopleOperationalPanel thead, #validityDialog thead, #medicalDeadlinesDialog thead {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  #peopleBody, #validityBody, #medicalDeadlinesDialog tbody {
+    display:grid;gap:8px;
+  }
+  #peopleBody>tr, #validityBody>tr, #medicalDeadlinesDialog tbody>tr {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+    padding:9px;border:1px solid #d5e1e7;border-radius:10px;background:white;
+  }
+  #peopleBody>tr>td, #validityBody>tr>td, #medicalDeadlinesDialog tbody>tr>td {
+    display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;border:0;padding:4px;
+  }
+  #peopleBody>tr>td:first-child, #peopleBody>tr>td:nth-child(9), #peopleBody>tr>td:nth-child(10),
+  #validityBody>tr>td:first-child, #medicalDeadlinesDialog tbody>tr>td:first-child,
+  #medicalDeadlinesDialog tbody>tr>td:nth-child(3),
+  #peopleBody td[colspan], #validityBody td[colspan], #medicalDeadlinesDialog td[colspan] {grid-column:1/-1}
+  #peopleBody>tr>td:nth-child(3) {display:none}
+  #peopleBody td:nth-child(2)::before, #peopleBody td:nth-child(4)::before,
+  #peopleBody td:nth-child(5)::before, #peopleBody td:nth-child(8)::before,
+  #validityBody td:nth-child(n+2)::before, #medicalDeadlinesDialog tbody td:nth-child(4)::before {
+    display:block;font-size:.75rem;font-weight:700;color:#4d6473;margin-bottom:3px;
+  }
+  #peopleBody td:nth-child(2)::before {content:"CID"}
+  #peopleBody td:nth-child(4)::before {content:"Nucleo"}
+  #peopleBody td:nth-child(5)::before {content:"Qualifica"}
+  #peopleBody td:nth-child(8)::before {content:"Prima scadenza"}
+  #validityBody td:nth-child(2)::before {content:"Ruolo"}
+  #validityBody td:nth-child(3)::before {content:"Idoneità"}
+  #validityBody td:nth-child(4)::before {content:"Esercizio"}
+  #validityBody td:nth-child(5)::before {content:"Mantenimento"}
+  #medicalDeadlinesDialog tbody td:nth-child(4)::before {content:"Scadenza"}
+  #peopleBody .detail-button, #validityBody .detail-button {min-height:44px}
+  #medicalDeadlinesDialog .toolbar {gap:8px}
   #shiftWeeklyPanel>.toolbar>.week-control, #shiftMonthlyPanel>.toolbar>.print-choice,
   #shiftWeeklyPanel>.toolbar>.status-key, #shiftMonthlyPanel>.toolbar>.status-key,
   #activities>.activity-toolbar>.week-control, #activityWeekState {grid-column:1/-1}
