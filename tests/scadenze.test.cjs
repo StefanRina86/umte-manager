@@ -19,7 +19,7 @@ function extractFn(src,name){
  for(;j<src.length;j++){const c=src[j];if(c==='{')depth++;else if(c==='}'){depth--;if(depth===0)return src.slice(start,j+1);}}
  throw new Error('parentesi non bilanciate: '+name);
 }
-const realSources=()=>['parseDate','validityActivePrefixes','validityRequirementState','validityRequirementStates','validityRecordState','safetyState'].map(n=>extractFn(app,n)).join('\n');
+const realSources=()=>['parseDate','validityActivePrefixes','validityRequirementState','validityRequirementStates','validityRecordState','personValidityState','personValidityFilter','safetyState'].map(n=>extractFn(app,n)).join('\n');
 function realEngine(asOfToday){
  const ctx=vm.createContext({});
  vm.runInContext(`var warningDays=180;var todayLocal='${asOfToday}';${realSources()}`,ctx);
@@ -28,6 +28,21 @@ function realEngine(asOfToday){
 }
 const val=(code,e)=>{const o={code};for(const k of ['role','fitness','exercise','maintenance']){o[k+'Outcome']='OK';o[k+'Expiry']=e[k]||'2030-01-01';}return o;};
 const ASOF='2026-12-08';
+test('la verifica CUM copre solo i dati mancanti già esaminati', {skip:!app},()=>{
+ const engine=realEngine(ASOF)._ctx;
+ const reviewed={validities:[],validityReview:{missingRequirements:[]}};
+ assert.equal(engine.personValidityState(reviewed),'verified');
+ assert.equal(engine.personValidityFilter(reviewed,'missing'),false);
+ assert.equal(engine.personValidityFilter(reviewed,'verified'),true);
+ const ability={...val('A',{}),maintenanceExpiry:''};
+ const person={validities:[ability],validityReview:{missingRequirements:['A|maintenance']}};
+ assert.equal(engine.personValidityState(person),'verified');
+ assert.equal(engine.validityRecordState(ability),'missing');
+ assert.equal(engine.personValidityState({...person,validities:[{...ability,roleOutcome:'KO'}]}),'expired');
+ assert.equal(engine.personValidityState({...person,validities:[{...ability,roleExpiry:'2026-12-01'}]}),'expired');
+ assert.equal(engine.personValidityState({...person,validities:[{...ability,roleExpiry:'2027-01-01'}]}),'expiring');
+ assert.equal(engine.personValidityState({...person,validities:[ability,{...val('B',{}),roleExpiry:''}]}),'missing');
+});
 const dataset=()=>({peopleRecords:[
  {id:'111111',displayName:'Persona Uno',nucleus:'A',active:true,validities:[val('V1',{role:'2026-12-01'}),val('V2',{role:'2027-01-15'}),val('V5',{})]},
  {id:'222222',displayName:'Persona Due',nucleus:'B',active:true,validities:[{code:'V3',roleOutcome:'KO',fitnessOutcome:'OK',fitnessExpiry:'2030-01-01',exerciseOutcome:'OK',exerciseExpiry:'2030-01-01',maintenanceOutcome:'OK',maintenanceExpiry:'2030-01-01'},val('V4',{}),{code:'VM',roleOutcome:'OK'}]},
