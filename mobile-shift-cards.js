@@ -6,16 +6,33 @@
  if(!tbody||!section)return;
  const scroll=tbody.closest('.table-scroll');if(!scroll)return;
  scroll.classList.add('umte-original-week-table');
+ const toolbar=document.querySelector('#shiftWeeklyPanel > .toolbar');
+ if(toolbar){
+  const filters=['shiftNucleus','shiftTeam','shiftView'].map(id=>document.getElementById(id)).filter(Boolean);
+  const filterToggle=document.createElement('button');
+  filterToggle.type='button';filterToggle.className='umte-week-filter-toggle';
+  filterToggle.setAttribute('aria-expanded','false');
+  for(const field of filters)field.closest('label')?.classList.add('umte-week-extra-filter');
+  function updateFilterLabel(){
+   const active=filters.filter(field=>field.value!==field.options[0]?.value).length;
+   filterToggle.textContent=active?'Filtri ('+active+')':'Filtri';
+  }
+  updateFilterLabel();
+  for(const field of filters)field.addEventListener('change',updateFilterLabel);
+  filterToggle.onclick=()=>{
+   const expanded=toolbar.classList.toggle('umte-week-filters-open');
+   filterToggle.setAttribute('aria-expanded',String(expanded));
+  };
+  toolbar.querySelector('#shiftSearch')?.closest('label')?.insertAdjacentElement('afterend',filterToggle);
+ }
  const host=document.createElement('section');host.className='umte-mobile-week';
  host.setAttribute('aria-label','Turni settimanali per squadra');
  const controls=document.createElement('div');controls.className='umte-mobile-week-tools';
  const selection=document.createElement('label');selection.textContent='Squadra da visualizzare';
  const select=document.createElement('select');select.setAttribute('aria-label','Scegli nucleo e squadra');selection.append(select);
- const toggle=document.createElement('button');toggle.type='button';toggle.className='umte-mobile-view-toggle';toggle.textContent='Visualizza tabella completa';
- const description=document.createElement('p');description.className='umte-week-description';
- description.textContent='Tocca il turno di una giornata per aprire il dettaglio. Le modifiche individuali sono evidenziate.';
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='umte-mobile-view-toggle';toggle.textContent='Visualizza tabella completa';toggle.setAttribute('aria-expanded','false');
  const cards=document.createElement('div');cards.className='umte-mobile-week-cards';
- controls.append(selection,toggle);host.append(controls,description,cards);
+ controls.append(selection,toggle);host.append(controls,cards);
  scroll.insertAdjacentElement('beforebegin',host);
  section.dataset.mobileTable='no';
  toggle.addEventListener('click',()=>{
@@ -30,76 +47,72 @@
   if(className)e.className=className;
   return e;
  };
- const weekday=(date)=>{
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return 'Giorno';
-  const d=new Date(date+'T12:00:00');
-  return Number.isNaN(d.getTime())?'Giorno':new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'2-digit',month:'2-digit'}).format(d);
- };
+ const weekdayFormat=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric'});
+ const fullDateFormat=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long'});
  function records(){
-  const groups=[],counts=new Map();
-  let nucleus='Nucleo',team='Squadra',teamRow=null,group=null,groupNo=0;
+  const groups=[];
+  let nucleus='',group=null;
   for(const row of tbody.querySelectorAll('tr')){
    if(row.classList.contains('nucleus-row')){
     nucleus=row.querySelector('strong')?.textContent?.trim()||row.textContent.trim()||'Nucleo';
-    teamRow=null;group=null;continue;
+    group=null;continue;
    }
    if(row.classList.contains('team-row')){
-    teamRow=row;
-    team=row.querySelector('strong')?.textContent?.trim()||row.querySelector('.team-name')?.textContent?.trim()||row.children[0]?.textContent?.trim()||'Squadra';
-    const id=nucleus+'|'+team+'|'+(++groupNo);
-    group={id,nucleus,team,teamRow,people:[]};groups.push(group);continue;
+    const team=row.querySelector('strong')?.textContent?.trim()||row.querySelector('.team-name')?.textContent?.trim()||row.children[0]?.textContent?.trim()||'Squadra';
+    const label=[nucleus,team].filter(Boolean).join(' · ');
+    group={label,teamRow:row,people:[]};groups.push(group);continue;
    }
    const person=row.querySelector('.person-cell strong');
    if(!person)continue;
    const cells=[...row.querySelectorAll('td[data-day-person]')];
    if(!cells.length)continue;
    if(!group){
-    const id=nucleus+'|Altri|'+(++groupNo);
-    group={id,nucleus,team:'Altri',teamRow:null,people:[]};groups.push(group);
+    group={label:nucleus||'Personale',teamRow:null,people:[]};groups.push(group);
    }
    group.people.push({row,name:person.textContent.trim(),cells});
-   counts.set(group.id,(counts.get(group.id)||0)+1);
   }
   return groups.filter(g=>g.people.length);
  }
  function render(){
-  const groups=records(),ids=new Set(groups.map(g=>g.id));
-  const prior=chosen;
-  if(!ids.has(chosen))chosen=groups[0]?.id||'';
-  if(prior!==chosen||select.options.length!==groups.length){
-   select.replaceChildren();
-   groups.forEach(g=>select.add(new Option(g.nucleus+' · '+g.team+' ('+g.people.length+')',g.id)));
+  const groups=records();
+  if(!groups.some(group=>group.label===chosen))chosen=groups[0]?.label||'';
+  const optionLabels=groups.map(group=>group.label+' ('+group.people.length+')');
+  if(select.options.length!==groups.length||optionLabels.some((label,index)=>select.options[index]?.textContent!==label)){
+   select.replaceChildren(...groups.map((group,index)=>new Option(optionLabels[index],group.label)));
   }
   select.value=chosen;
+  selection.classList.toggle('umte-single-week-group',groups.length<=1);
   cards.replaceChildren();
-  const group=groups.find(g=>g.id===chosen);
+  const group=groups.find(g=>g.label===chosen);
   if(!group){cards.append(text('p','Nessun turno per i filtri selezionati.'));return;}
-  cards.append(text('h3',group.nucleus+' · '+group.team));
-  cards.append(text('p',group.people.length+' componenti · settimana visualizzata','umte-week-count'));
+  if(groups.length===1)cards.append(text('h3',group.label));
   for(const {row,name,cells} of group.people){
    const card=document.createElement('article');card.className='umte-mobile-shift-card';
    const head=document.createElement('header');
    head.append(text('strong',name),text('small',row.children[1]?.textContent?.trim()||''));
    card.append(head);
    const days=document.createElement('div');days.className='umte-mobile-days';
-   cells.forEach((cell,i)=>{
-    const date=cell.dataset.dayDate||'';
+   cells.forEach(cell=>{
+    const date=new Date(cell.dataset.dayDate+'T12:00:00');
     const day=document.createElement('button');day.type='button';day.className='umte-mobile-day';
     const codeNode=cell.querySelector('.shift-code');
     const same=!!cell.querySelector('.same-team');
     let code=codeNode?.textContent?.trim()||'';
     if(!code&&same){
-     const teamCell=group.teamRow?.children[i+2];
+     const teamCell=group.teamRow?.children[cell.cellIndex];
      code=teamCell?.querySelector('.team-shift')?.textContent?.trim()||
        teamCell?.querySelector('.shift-code')?.textContent?.trim()||'—';
     }
     if(!code)code='—';
-    const changed=!!codeNode||!!cell.querySelector('.exception-note');
+    const exception=cell.querySelector('.exception-note');
+    const changed=codeNode?.classList.contains('changed')||Boolean(exception);
     if(changed&&!same)day.classList.add('changed');
-    const status=cell.querySelector('.exception-note')?.textContent?.trim()||
-      (same?'Come squadra':changed?'Variazione':'');
-    day.append(text('span',weekday(date)),text('strong',code),text('small',status));
-    day.setAttribute('aria-label',name+', '+weekday(date)+': '+code+(changed?' variazione':''));
+    if(['P','MIR','M1','RGLSR','CR'].includes(code)||codeNode?.classList.contains('festive-standby'))day.classList.add('mobile-standby');
+    const status=exception?.textContent?.trim()||(changed?'Variato':'');
+    day.append(text('span',weekdayFormat.format(date)),text('strong',code));
+    if(status)day.append(text('small',status));
+    const description=code==='CR'?'congedo con reperibilità':code;
+    day.setAttribute('aria-label',name+', '+fullDateFormat.format(date)+': '+description+(changed?', variazione':''));
     day.addEventListener('click',()=>cell.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));
     days.append(day);
    });
