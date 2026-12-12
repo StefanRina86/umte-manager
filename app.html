@@ -99,6 +99,26 @@
 #diaryCompetencePeople .umte-person-detail-field input{width:100%;min-width:0;min-height:36px}
 @media(max-width:680px){#diaryCompetencePeople .umte-person-detail-grid{grid-template-columns:1fr}}
 </style>
+<style id="umte-compact-mobile-shifts">
+@media screen and (max-width:820px){
+#shifts #shiftWeeklyPanel .table-scroll,#shifts #shiftMonthlyPanel .table-scroll{overflow:auto!important;max-height:58dvh!important;max-width:100%!important;position:relative;overscroll-behavior:contain}
+#shifts .shift-table,#shifts .monthly-table{width:max-content!important;min-width:100%!important;table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important}
+#shifts :is(.shift-table,.monthly-table) :is(th,td){padding:4px 3px!important;font-size:11px!important;line-height:1.2!important}
+#shifts :is(.shift-table,.monthly-table) tr:not(.nucleus-row):not(.team-empty)>:nth-child(2):not([colspan]){display:none!important}
+#shifts :is(.shift-table,.monthly-table) tr:not(.nucleus-row)>:first-child:not([colspan]){position:sticky!important;left:0!important;width:108px!important;min-width:108px!important;max-width:108px!important;white-space:normal!important;overflow-wrap:anywhere;z-index:4;background:#fff}
+#shifts :is(.shift-table,.monthly-table) .team-row>:first-child{background:#edf6f7!important}
+#shifts :is(.shift-table,.monthly-table) thead th{position:sticky!important;top:0!important;z-index:8!important;background:#e8f0f4!important;white-space:normal!important}
+#shifts :is(.shift-table,.monthly-table) thead th:first-child{z-index:10!important}
+#shifts :is(.shift-table,.monthly-table) :is(.shift-day,.month-day){width:38px!important;min-width:38px!important;max-width:38px!important;text-align:center!important}
+#shifts :is(.shift-table,.monthly-table) .person-cell strong{white-space:normal!important;font-size:11px!important;line-height:1.2!important}
+#shifts :is(.shift-table,.monthly-table) .person-cell>span{display:none!important}
+#shifts :is(.shift-table,.monthly-table) :is(.shift-code,.team-shift){min-width:0!important;max-width:100%!important;width:auto!important;padding:3px 4px!important;font-size:11px!important;height:auto!important;min-height:23px!important}
+#shifts :is(.shift-table,.monthly-table) .same-team{font-size:0!important}
+#shifts :is(.shift-table,.monthly-table) .same-team::after{content:"·";font-size:15px}
+#shifts :is(.shift-table,.monthly-table) .exception-note{font-size:9px!important;white-space:normal!important}
+#shifts :is(.shift-table,.monthly-table) .nucleus-row td{position:static!important}
+}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -1254,26 +1274,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       footer{text-align:right;margin-top:4px;color:#667a84;font-size:7px}
       ${el('shiftPalette').textContent}
     </style></head><body>${sections||'<p>Nessun turno corrisponde ai filtri selezionati.</p>'}
-    <script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script><style id="umte-compact-mobile-shifts">
-@media screen and (max-width:820px){
-#shifts #shiftWeeklyPanel .table-scroll,#shifts #shiftMonthlyPanel .table-scroll{overflow:auto!important;max-height:58dvh!important;max-width:100%!important;position:relative;overscroll-behavior:contain}
-#shifts .shift-table,#shifts .monthly-table{width:max-content!important;min-width:100%!important;table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important}
-#shifts :is(.shift-table,.monthly-table) :is(th,td){padding:4px 3px!important;font-size:11px!important;line-height:1.2!important}
-#shifts :is(.shift-table,.monthly-table) tr:not(.nucleus-row):not(.team-empty)>:nth-child(2):not([colspan]){display:none!important}
-#shifts :is(.shift-table,.monthly-table) tr:not(.nucleus-row)>:first-child:not([colspan]){position:sticky!important;left:0!important;width:108px!important;min-width:108px!important;max-width:108px!important;white-space:normal!important;overflow-wrap:anywhere;z-index:4;background:#fff}
-#shifts :is(.shift-table,.monthly-table) .team-row>:first-child{background:#edf6f7!important}
-#shifts :is(.shift-table,.monthly-table) thead th{position:sticky!important;top:0!important;z-index:8!important;background:#e8f0f4!important;white-space:normal!important}
-#shifts :is(.shift-table,.monthly-table) thead th:first-child{z-index:10!important}
-#shifts :is(.shift-table,.monthly-table) :is(.shift-day,.month-day){width:38px!important;min-width:38px!important;max-width:38px!important;text-align:center!important}
-#shifts :is(.shift-table,.monthly-table) .person-cell strong{white-space:normal!important;font-size:11px!important;line-height:1.2!important}
-#shifts :is(.shift-table,.monthly-table) .person-cell>span{display:none!important}
-#shifts :is(.shift-table,.monthly-table) :is(.shift-code,.team-shift){min-width:0!important;max-width:100%!important;width:auto!important;padding:3px 4px!important;font-size:11px!important;height:auto!important;min-height:23px!important}
-#shifts :is(.shift-table,.monthly-table) .same-team{font-size:0!important}
-#shifts :is(.shift-table,.monthly-table) .same-team::after{content:"·";font-size:15px}
-#shifts :is(.shift-table,.monthly-table) .exception-note{font-size:9px!important;white-space:normal!important}
-#shifts :is(.shift-table,.monthly-table) .nucleus-row td{position:static!important}
-}
-</style>
+    <script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script>
 </body></html>`);
     popup.document.close();
   }
