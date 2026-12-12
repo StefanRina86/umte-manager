@@ -102,6 +102,8 @@
 <style id="umte-compact-mobile-shifts">
 @media screen and (max-width:820px){
 #shifts #shiftWeeklyPanel .table-scroll,#shifts #shiftMonthlyPanel .table-scroll{overflow:auto!important;max-height:58dvh!important;max-width:100%!important;position:relative;overscroll-behavior:contain}
+/* Let the same scroll container own both axes, including sticky dates. */
+#shifts :is(#shiftWeeklyPanel,#shiftMonthlyPanel) .table-scroll > .table-responsive{overflow:visible!important;-webkit-overflow-scrolling:auto}
 #shifts .shift-table,#shifts .monthly-table{width:max-content!important;min-width:100%!important;table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important}
 #shifts :is(.shift-table,.monthly-table) :is(th,td){padding:4px 3px!important;font-size:11px!important;line-height:1.2!important}
 #shifts :is(.shift-table,.monthly-table) tr:not(.nucleus-row):not(.team-empty)>:nth-child(2):not([colspan]){display:none!important}
