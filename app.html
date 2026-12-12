@@ -1698,7 +1698,15 @@ function renderMaterialArchive(){
 }
 function renderAll(){renderView();document.dispatchEvent(new Event('umte-render'));}
   window.UMTETrainingBridge={openCourse,openDiary,renderPersonnelEvents,types:safetyTypes,selectParticipants:ids=>{courseSelection=new Set(ids.map(String));renderCoursePeoplePicker();updateCoursePreview();},getParticipants:()=>[...courseSelection],refresh:()=>{trainingIndexed=false;syncPeopleRegistry();ensureTrainingData();persist();renderAll();},refreshPreview:updateCoursePreview};
-  window.UMTELeave={state,can,congedoReperibilitaIssue,comparePersonnel:comparePersonnelRows,openDay,inferNucleus:inferredNucleus,roleEligibility:(personId,label,date)=>{const p=personMap.get(String(personId)),d=roleDefinitions.find(d=>d.label===label);return p&&d?roleEligibility(p,d,date||todayLocal):{state:'missing'};},user:()=>currentUser,people:()=>source.people,record:(personId,date)=>{ensureShiftData();const base=source.shifts.find(r=>String(r.personId)===String(personId)&&r.date===date);return base?effectiveRecord(base):null;},evaluate,persist,renderAll,audit:adminAudit,toast};
+  window.UMTEOpenNotification=function(it){
+ const id=String(it.recordId||''),pid=String(currentUser?.personId||'');
+ if(it.kind==='attivita'&&state.activities.some(x=>String(x.id)===id&&(x.people||[]).map(String).includes(pid))){openActivityDetail(id);return true;}
+ if(it.kind==='anomalia'&&can('diaryEdit')){const r=state.activityDiary.find(x=>String(x.id)===id);if(r&&state.activities.some(x=>String(x.id)===String(r.activityId))){openDiary(r.activityId);editDiaryEntry(id);return true;}}
+ if(it.kind==='visita'&&pid&&state.medicalAppointments.some(x=>String(x.id)===id&&String(x.personId)===pid)){openDay(pid,it.date);return true;}
+ if(it.kind==='corso'&&pid&&state.trainingEvents.some(x=>String(x.id)===id&&(x.personIds||[]).map(String).includes(pid))){openDay(pid,it.date);return true;}
+ return false;
+ };
+ window.UMTELeave={state,can,congedoReperibilitaIssue,comparePersonnel:comparePersonnelRows,openDay,inferNucleus:inferredNucleus,roleEligibility:(personId,label,date)=>{const p=personMap.get(String(personId)),d=roleDefinitions.find(d=>d.label===label);return p&&d?roleEligibility(p,d,date||todayLocal):{state:'missing'};},user:()=>currentUser,people:()=>source.people,record:(personId,date)=>{ensureShiftData();const base=source.shifts.find(r=>String(r.personId)===String(personId)&&r.date===date);return base?effectiveRecord(base):null;},evaluate,persist,renderAll,audit:adminAudit,toast};
   window.UMTEResources={check:resourceCheck,busy:(personId,activity,options)=>window.UMTEResourceRules.busy(state,personId,activity,options),daily:(people,date)=>window.UMTEResourceRules.daily(resourceContext,people,date),courseImpact:courseResourceImpact};
   window.UMTE_REFRESH_ACTIVITIES=function(){try{const fresh=JSON.parse(localStorage.getItem(storeKey)||'{}');state.activities=Array.isArray(fresh.activities)?fresh.activities:[];renderAll();}catch(error){console.error('Aggiornamento programma attività',error)}};
   function escapeHtml(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
