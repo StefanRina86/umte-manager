@@ -9,7 +9,7 @@ const txt=v=>String(v??'').slice(0,160);
 function build(input){
  const {data,user,today,canApprove,horizonDays}=input||{};if(!user||!isDate(today))return [];
  const d=data||{},pid=String(user.personId||''),out=[],h=Number.isInteger(horizonDays)&&horizonDays>0&&horizonDays<=60?horizonDays:14;
- const push=(kind,id,level,date,title,detail,view)=>out.push({id:kind+'|'+String(id)+'|'+date+'|'+title+'|'+detail,kind,level,date,title,detail,view});
+ const push=(kind,id,level,date,title,detail,view)=>out.push({id:kind+'|'+String(id)+'|'+date+'|'+title+'|'+detail,kind,recordId:String(id),level,date,title,detail,view});
  if(pid){
  for(const a of recs(d.medicalAppointments)){if(String(a.personId)!==pid||!isDate(a.date))continue;const from=isDate(a.visibilityFrom)?a.visibilityFrom:addDays(a.date,-1);if(from<=today&&today<=a.date)push('visita',a.id,a.date===today?'urgent':'warn',a.date,'Visita sanitaria programmata',fmt(a.date)+' · '+txt(a.start||'—')+'–'+txt(a.end||'—'),'shifts');}
  for(const e of recs(d.trainingEvents)){if(!has(e.personIds,pid)||!isDate(e.startDate)||!isDate(e.endDate)||e.endDate<e.startDate||e.endDate<today||e.startDate>addDays(today,h))continue;push('corso',e.id,e.startDate<=addDays(today,2)?'warn':'info',e.startDate,'Corso: '+txt(e.title||'formazione'),fmt(e.startDate)+(e.endDate!==e.startDate?' – '+fmt(e.endDate):'')+(e.location?' · '+txt(e.location):''),'activities');}
