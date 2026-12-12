@@ -34,14 +34,14 @@
  const cards=document.createElement('div');cards.className='umte-mobile-week-cards';
  controls.append(selection,toggle);host.append(controls,cards);
  scroll.insertAdjacentElement('beforebegin',host);
- section.dataset.mobileTable='no';
+ section.dataset.mobileTable='yes';toggle.textContent='Passa alle schede';toggle.setAttribute('aria-expanded','true');
  toggle.addEventListener('click',()=>{
   const table=section.dataset.mobileTable==='yes';
   section.dataset.mobileTable=table?'no':'yes';
-  toggle.textContent=table?'Visualizza tabella completa':'Torna alle schede della squadra';
+  toggle.textContent=table?'Visualizza tabella completa':'Passa alle schede';
   toggle.setAttribute('aria-expanded',String(!table));
  });
- let chosen='',scheduled=false;
+ let chosen='__all__',scheduled=false;
  const text=(tag,value,className)=>{
   const e=document.createElement(tag);e.textContent=value||'';
   if(className)e.className=className;
@@ -75,17 +75,18 @@
  }
  function render(){
   const groups=records();
-  if(!groups.some(group=>group.label===chosen))chosen=groups[0]?.label||'';
-  const optionLabels=groups.map(group=>group.label+' ('+group.people.length+')');
-  if(select.options.length!==groups.length||optionLabels.some((label,index)=>select.options[index]?.textContent!==label)){
-   select.replaceChildren(...groups.map((group,index)=>new Option(optionLabels[index],group.label)));
+  if(chosen!=='__all__'&&!groups.some(group=>group.label===chosen))chosen='__all__';
+  const optionLabels=['Tutti i nuclei / squadre',...groups.map(group=>group.label+' ('+group.people.length+')')];
+  if(select.options.length!==optionLabels.length||optionLabels.some((label,index)=>select.options[index]?.textContent!==label)){
+   select.replaceChildren(new Option(optionLabels[0],'__all__'),...groups.map((group,index)=>new Option(optionLabels[index+1],group.label)));
   }
   select.value=chosen;
   selection.classList.toggle('umte-single-week-group',groups.length<=1);
   cards.replaceChildren();
-  const group=groups.find(g=>g.label===chosen);
-  if(!group){cards.append(text('p','Nessun turno per i filtri selezionati.'));return;}
-  if(groups.length===1)cards.append(text('h3',group.label));
+  const visible=chosen==='__all__'?groups:groups.filter(g=>g.label===chosen);
+  if(!visible.length){cards.append(text('p','Nessun turno per i filtri selezionati.'));return;}
+  for(const group of visible){
+  cards.append(text('h3',group.label));
   for(const {row,name,cells} of group.people){
    const card=document.createElement('article');card.className='umte-mobile-shift-card';
    const head=document.createElement('header');
@@ -117,6 +118,7 @@
     days.append(day);
    });
    card.append(days);cards.append(card);
+  }
   }
  }
  select.addEventListener('change',()=>{chosen=select.value;render();});
