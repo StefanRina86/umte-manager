@@ -67,9 +67,9 @@ const writable={owner:['leaveRequests','leaveCampaigns','variations','competenci
     }
    });
    revision=outcome.result.revision;
-   const response=await fetch('/api/state');if(!response.ok)throw Error('Salvataggio riuscito, ma sincronizzazione non riuscita');const fresh=await response.json();if(!fresh.data||fresh.revision===undefined)throw Error('Risposta sincronizzazione incompleta');baseline=structuredClone(fresh.data);revision=fresh.revision;shared.revision=revision;shared.data=structuredClone(fresh.data);
+   const response=await fetch('/api/state');if(!response.ok)throw Error('Salvataggio riuscito, ma sincronizzazione non riuscita');const fresh=await response.json();if(!fresh.data||!Number.isFinite(Number(fresh.revision))||Number(fresh.revision)<Number(revision))throw Error('Risposta sincronizzazione incompleta o non aggiornata');baseline=structuredClone(fresh.data);revision=fresh.revision;shared.revision=revision;shared.data=structuredClone(fresh.data);
    if(pending===1){const live=window.UMTELeave?.state;if(live)for(const [k,v] of Object.entries(fresh.data))live[k]=structuredClone(v);localBaseline=structuredClone(fresh.data);rawSet.call(localStorage,key,JSON.stringify(fresh.data));window.UMTECloudRefreshLive?.();}
-   const notice=box();notice.textContent='✓ Salvataggio online riuscito';notice.style.background='#e8f5e9';setTimeout(()=>{if(notice.textContent==='✓ Salvataggio online riuscito')notice.remove();},4000);
+   const notice=box();notice.textContent='✓ Salvataggio online riuscito';notice.style.background='#e8f5e9';setTimeout(()=>{if(notice.textContent==='✓ Salvataggio online riuscito')notice.remove?.();},4000);
    try{window.UMTEAuthorizedState?.scheduleRefresh(revision);}catch{}
  }catch(e){
    failed=true;showRecovery(e.message);
