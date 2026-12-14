@@ -96,12 +96,18 @@ function duplicate(record){
 const fieldLabels={callTime:'Ora chiamata',callStart:'Inizio intervento',callEnd:'Fine intervento',callReason:'Motivo chiamata',callLocation:'Località',callPhonogram:'Fonogramma',overtimeStart:'Inizio straordinario',overtimeEnd:'Fine straordinario',overtimeReason:'Motivo straordinario',callKm:'Chilometri',callVehicle:'Mezzo',standbyType:'Tipo reperibilità',travelDetails:'Dettagli trasferta',superiorDetails:'Mansione superiore',notes:'Note'};
 function data(){return api()?.state?.competencies||window.UMTE_SHARED?.data?.competencies||[];}
 function host(){
- return [...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-overlay')].find(node=>{
+ return document.getElementById('dayDialog')||[...document.querySelectorAll('dialog,[role="dialog"],.modal,.modal-overlay')].find(node=>{
    const t=node.textContent||'';
    return /gestione diretta/i.test(t)&&/turno e giustificativo/i.test(t)&&/competenze/i.test(t);
  });
 }
 function line(tag,value,cls){const n=document.createElement(tag);n.textContent=String(value??'');if(cls)n.className=cls;return n;}
+function competenceTypes(record){
+ const selected=Object.entries(record.allowances||{}).filter(([,value])=>value!==false&&value!==null&&value!==''&&value!==0).map(([key])=>key);
+ if(selected.length)return selected;
+ const legacy={call:record.call||record.physicalCall||record.callTime||record.callStart,overtime:record.overtime||record.overtimeStart||record.overtimeEnd,standby:record.standby,travel:record.travel||record.travelDetails,line:record.line,night:record.night||Number(record.nightHours)>0||record.nightSite,tunnel:record.tunnel,superior:record.superior||record.superiorDuty||record.superiorDetails||record.superiorReplacement};
+ return Object.entries(legacy).filter(([,value])=>Boolean(value)).map(([key])=>key);
+}
 function enhanceCompetenceTable(){
  const table=document.getElementById('competenceBody');if(!table||!mayCreate)return;
  const byId=new Map(data().map(c=>[String(c.id),c]));
@@ -116,7 +122,9 @@ function enhanceCompetenceTable(){
  }
 }
 function render(force=false){enhanceCompetenceTable();
- const modal=host();if(!modal||!selected)return;
+ const modal=host();if(!modal)return;
+ if(!selected&&modal.dataset.personId&&modal.dataset.date)selected={personId:modal.dataset.personId,date:modal.dataset.date};
+ if(!selected)return;
  const {personId,date}=selected;
  if(!personId||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
  const summary=modal.querySelector('.umte-person-allowances')||document.createElement('section');
@@ -130,7 +138,7 @@ function render(force=false){enhanceCompetenceTable();
  if(!rows.length)list.append(line('p','Nessuna competenza registrata per questa giornata.'));
  for(const r of rows){
    const box=document.createElement('article');box.className='umte-person-allowance';
-   const types=Object.entries(r.allowances||{}).filter(([,val])=>val!==false&&val!==null&&val!==''&&val!==0).map(([key])=>typeLabels[key]||key);
+   const types=competenceTypes(r).map(key=>typeLabels[key]||key);
    const header=document.createElement('header');
    header.append(line('strong',types.join(' · ')||'Competenza'),line('small',r.status==='approved'?'Certificata':r.status==='imported'?'Storico importato':r.status==='rejected'?'Respinta':'Registrata · '+(r.status||'da verificare')));
    box.append(header);
@@ -148,10 +156,9 @@ function render(force=false){enhanceCompetenceTable();
  }
  summary.replaceChildren(title,list);
  // Metti il dettaglio subito sotto le azioni del giorno e prima di "Chiudi".
- const actions=[...modal.querySelectorAll('button,[role=button]')].filter(b=>/turno e giustificativo|competenze/i.test(b.textContent||''));
- const anchor=actions.at(-1)?.closest('button,.action-card,.day-action-card')||actions.at(-1);
+ const anchor=modal.querySelector('.day-actions');
  if(!summary.isConnected){
-   if(anchor?.parentElement)anchor.insertAdjacentElement('afterend',summary);
+   if(anchor)anchor.insertAdjacentElement('afterend',summary);
    else modal.append(summary);
  }
 }
