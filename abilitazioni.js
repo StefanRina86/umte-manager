@@ -42,7 +42,7 @@
     const note=document.createElement('p');note.textContent='Le date di monitoraggio non sostituiscono le scadenze ufficiali. I rapportini con presenza e incarico programmato sono evidenze candidate, non conferme automatiche del ruolo effettivamente svolto.';
     const scroll=document.createElement('div');scroll.className='table-scroll';
     const table=document.createElement('table');
-    table.innerHTML='<thead><tr><th>Abilitazione</th><th>Decorrenza</th><th>Soglia 12 mesi</th><th>Soglia 3 anni</th><th>MC annuale</th><th>Ultima attività candidata</th></tr></thead><tbody></tbody>';
+    table.innerHTML='<thead><tr><th>Abilitazione</th><th>Decorrenza</th><th>Soglia 12 mesi</th><th>Soglia 3 anni</th><th>MC annuale</th><th>Ultima attività candidata</th><th>Monitoraggio</th></tr></thead><tbody></tbody>';
     for(const v of entries){
       const label=labelByCode[normalize(v.code)];
       const candidates=label?diary.filter(d=>d.date>=v.acquiredOn&&String(activities.get(String(d.activityId))?.roleAssignments?.[label]||'')===personId).map(d=>d.date).sort():[];
@@ -50,6 +50,28 @@
       for(const value of [v.role||v.code,formatDate(v.acquiredOn),formatDate(v.exerciseReviewDue),formatDate(v.revocationReviewAfter),String(v.nextAnnualMaintenancePlanningYear||'—'),formatDate(candidates.at(-1))]){
         const td=document.createElement('td');td.textContent=value;row.append(td);
       }
+      const controls=document.createElement('td');
+      if(api.can?.('adminManage')&&typeof window.UMTEAbilityPlan==='function'){
+        const localToday=new Date();const today=[localToday.getFullYear(),String(localToday.getMonth()+1).padStart(2,'0'),String(localToday.getDate()).padStart(2,'0')].join('-');
+        const latest=candidates.filter(d=>d<=today).at(-1);
+        const nonUsual=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=v.samacNonUsual===true;nonUsual.append(check,document.createTextNode(' Contesto non usuale'));controls.append(nonUsual);
+        const savePlan=(date,flag,action)=>{
+          const target=(api.state?.peopleRecords||[]).find(p=>String(p.id)===personId)?.validities?.find(item=>item.code===v.code);
+          if(!target||!api.can('adminManage'))return;
+          Object.assign(target,window.UMTEAbilityPlan(target.acquiredOn,date,flag,today),{samacNonUsual:flag});
+          if(date)target.lastConfirmedExerciseOn=date;
+          api.audit?.('Abilitazioni',action,(person.displayName||personId)+' · '+target.code+(date?' · '+date:''));
+          api.persist();api.renderAll?.();paintMonitoring();
+        };
+        check.onchange=()=>savePlan(v.lastConfirmedExerciseOn||'',check.checked,'Impostazione frequenza esercizio');
+        if(v.quarterlyAssignmentDue){const p=document.createElement('small');p.textContent='Prossima assegnazione: '+formatDate(v.quarterlyAssignmentDue);controls.append(p);}
+        if(latest&&latest>(v.lastConfirmedExerciseOn||'')){
+          const button=document.createElement('button');button.type='button';button.className='detail-button';button.textContent='Conferma esercizio '+formatDate(latest);
+          button.onclick=()=>{if(confirm('Confermi che '+person.displayName+' ha effettivamente esercitato il ruolo '+(v.role||v.code)+' il '+formatDate(latest)+'? La sola presenza nel TE-D non basta.'))savePlan(latest,check.checked,'Esercizio ruolo confermato');};
+          controls.append(button);
+        }
+      }
+      row.append(controls);
       table.tBodies[0].append(row);
     }
     scroll.append(table);monitor.replaceChildren(heading,note,scroll);
