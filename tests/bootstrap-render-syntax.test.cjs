@@ -13,12 +13,17 @@ test('authenticated bootstrap produces complete, syntactically valid application
  let rendered='';
  const document={getElementById:id=>elements[id]||(elements[id]=element()),open(){},write(value){rendered=value;},close(){}};
  const cloud={auth:{getSession:async()=>({data:{session:{access_token:'synthetic'}}})}};
- const window={UMTE_CLOUD_CONFIG:{url:'https://synthetic.invalid',key:'synthetic'},supabase:{createClient:()=>cloud},fetch:async url=>url==='app.html'?{ok:true,text:async()=>app}:{ok:true,json:async()=>({revision:17,data:{},baseline:{},capabilities:{energyMaintenance:true},user:{role:'owner',name:'Test',permissions:[]}})}};
+ const window={UMTE_CLOUD_CONFIG:{url:'https://synthetic.invalid',key:'synthetic'},supabase:{createClient:()=>cloud},fetch:async url=>String(url).startsWith('app.html')||String(url).includes('/app.html?')?{ok:true,text:async()=>app}:{ok:true,json:async()=>({revision:17,data:{},baseline:{},capabilities:{energyMaintenance:true},user:{role:'owner',name:'Test',permissions:[]}})}};
  const context={window,document,location:{href:'https://synthetic.invalid/',origin:'https://synthetic.invalid',search:''},URL,URLSearchParams,localStorage:{removeItem(){}}};
  await vm.runInNewContext(bootstrap,context,{filename:'cloud-bootstrap.js'});
  assert.ok(rendered.length>app.length,'application was written after authentication: '+elements.status.textContent);
  assert.ok(rendered.includes('function visibleActivities()'),'weekly activities remain present');
  assert.match(rendered,/function inferredNucleus\(record\)/,'the exported nucleus fallback remains defined');
+ assert.match(rendered,/id="accountingType"/,'competence type filter is rendered');
+ assert.match(rendered,/id="variationStandby"/,'manager standby control is rendered');
+ assert.match(rendered,/function competenceHasType\(record,type\)/,'competence type matching is rendered');
+ for(const name of ['stefano','rinaldi','luca','sacco','roberto','zaza'])assert.ok(rendered.includes(name),'standby manager token is rendered: '+name);
+ assert.match(rendered,/standby-badge/,'standby badge is rendered');
  assert.ok(!rendered.includes('Warning: truncated output'),'tool output must never become source code');
  let count=0;
  for(const match of rendered.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){

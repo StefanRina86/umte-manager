@@ -9,7 +9,7 @@
   }
   function baseRecord(base,planned,variation){
     const actual=code(variation?.shift||base.actual||planned),changed=code(planned)!==actual;
-    return{...base,planned:code(planned),actual,effective:actual,changed,reason:variation?.reason||base.absenceReason||(base.actual?'Variazione individuale dal file presenze':''),level:variation?.level||'green',actualStart:variation?.actualStart||'',actualEnd:variation?.actualEnd||'',sourceLeaveId:variation?.sourceLeaveId||'',sourceEventId:variation?.sourceEventId||'',importIssue:variation?'':base.importIssue||''};
+    return{...base,planned:code(planned),actual,effective:actual,changed,standby:Boolean(variation?.standby),reason:variation?.reason||base.absenceReason||(base.actual?'Variazione individuale dal file presenze':''),level:variation?.level||'green',actualStart:variation?.actualStart||'',actualEnd:variation?.actualEnd||'',sourceLeaveId:variation?.sourceLeaveId||'',sourceEventId:variation?.sourceEventId||'',importIssue:variation?'':base.importIssue||''};
   }
   function apply(state,source,meta,at){
     if(!meta||state.presenceImportVersion===meta.version)return false;
@@ -17,7 +17,7 @@
     for(const update of meta.peopleUpdates){const person=state.peopleRecords.find(p=>String(p.id)===String(update.id));if(!person)continue;const before={id:person.id};for(const field of Object.keys(update)){if(field==='id')continue;before[field]=person[field]??null;person[field]=clone(update[field]);}beforePeople.push(before);}
     state.variations=state.variations.filter(v=>{
       const base=byDay.get(key(v));if(!base)return true;
-      if(v.sourceEventId||v.sourceLeaveId){if(code(v.shift)!==code(base.actual||base.planned))conflicts.push({personId:v.personId,date:v.date,file:code(base.actual||base.planned),local:code(v.shift),eventId:v.sourceEventId||'',eventType:v.sourceEventType||'',leaveId:v.sourceLeaveId||''});return true;}
+      if(v.sourceEventId||v.sourceLeaveId||v.standby){if(code(v.shift)!==code(base.actual||base.planned))conflicts.push({personId:v.personId,date:v.date,file:code(base.actual||base.planned),local:code(v.shift),eventId:v.sourceEventId||'',eventType:v.sourceEventType||'',leaveId:v.sourceLeaveId||'',standby:Boolean(v.standby)});return true;}
       removed.push(clone(v));return false;
     });
     // Removing an event later must reveal the new file, not resurrect a superseded local snapshot.
