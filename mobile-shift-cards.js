@@ -108,7 +108,7 @@
     const exception=cell.querySelector('.exception-note');
     const changed=codeNode?.classList.contains('changed')||Boolean(exception);
     if(changed&&!same)day.classList.add('changed');
-    if(['P','MIR','M1','RGLSR','CR'].includes(code)||codeNode?.classList.contains('festive-standby'))day.classList.add('mobile-standby');
+    if(['P','MIR','M1','RGLSR','CR','GR','RISER','FER'].includes(code)||codeNode?.classList.contains('festive-standby'))day.classList.add('mobile-standby');
     const status=exception?.textContent?.trim()||(changed?'Variato':'');
     day.append(text('span',weekdayFormat.format(date)),text('strong',code));
     if(status)day.append(text('small',status));
