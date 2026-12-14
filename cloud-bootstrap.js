@@ -80,7 +80,7 @@ async function open(){
  if(new URLSearchParams(location.search).has('accessi'))return accessManager(payload);
  window.UMTE_SHARED=payload;window.UMTE_BASELINE=payload.baseline;delete payload.baseline;
  const response=await nativeFetch('app.html?v=20261214-reperibilita-3',{cache:'no-store'});if(!response.ok)throw Error('Applicazione non disponibile.');
- let html=(await response.text()).replace('<head>','<head><script src="cloud-save-conflict.js?v=equivalent-records-20261126-1112"></script><script src="cloud-runtime.js?v=20261214-authorized-patch-6"></script><link rel="stylesheet" href="mobile-improvements.css?v=20261108">');
+ let html=(await response.text()).replace('<head>','<head><script src="cloud-save-conflict.js?v=equivalent-records-20261126-1112"></script><script src="cloud-runtime.js?v=20261214-sync-candidates-1"></script><link rel="stylesheet" href="mobile-improvements.css?v=20261108">');
  if(payload.capabilities?.energyMaintenance){
    const replace=(before,after)=>{if(!html.includes(before))throw Error('Versione applicativo incompatibile con gli aggiornamenti: '+before.slice(0,45));html=html.replace(before,after);};
    replace('<script src="formazione-regole.js"></script>','<script src="formazione-regole-energia.js"></script>');
@@ -239,6 +239,7 @@ async function open(){
   html=html.replace("el('adminAbilityOriginalCode').value=record?.code||'';","el('adminAbilityOriginalCode').value=record?.code||'';el('adminAbilityEditAcquired').value=record?.acquiredOn||'';el('adminAbilityEditAcquired').max=todayLocal;el('adminAbilityExerciseSince').value=record?.documentedExerciseSince||'';el('adminAbilityExerciseSince').max=todayLocal;");
   html=html.replace("let initialPlan={};if(!original)", "const editAcquired=el('adminAbilityEditAcquired').value,exerciseSince=el('adminAbilityExerciseSince').value;if(original&&((editAcquired&&editAcquired>todayLocal)||(exerciseSince&&exerciseSince>todayLocal)||(editAcquired&&exerciseSince&&exerciseSince<editAcquired))){toast('Date di conseguimento/esercizio non coerenti');return;}let initialPlan={};if(!original)");
   html=html.replace("original?{...previous,code,role:", "original?{...previous,acquiredOn:editAcquired,documentedExerciseSince:exerciseSince,code,role:");
+  html=html.replace('window.UMTELeave={state,can,openValidity,', 'window.UMTECloudRefreshLive=()=>{shiftIndexesReady=false;syncPeopleRegistry();renderAll();};window.UMTELeave={state,can,openValidity,');
   document.open();document.write(html);document.close();
 }
 form.onsubmit=async e=>{e.preventDefault();const button=document.getElementById('enter');button.disabled=true;status.dataset.error='false';status.textContent='Accesso in corso…';let authenticated=false;try{const {error}=await cloud.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw Error('Email o password non valide.');authenticated=true;document.getElementById('password').value='';await open();}catch(e){report(e,authenticated);}finally{button.disabled=false;}};
