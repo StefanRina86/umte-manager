@@ -220,7 +220,7 @@ async function open(){
   html=html.replace("${escapeHtml(v.code)}</small>${can(","${escapeHtml(v.code)}${v.acquiredOn?' · Conseguimento: '+escapeHtml(v.acquiredOn):''}${v.acquisitionDocument?' · Attestato: '+escapeHtml(v.acquisitionDocument):''}</small>${can(");
   html=html.replace('</head>','<style>#adminAbilityQuick[hidden],#adminAbilityAdvanced[hidden]{display:none!important}</style></head>');
   html=html.replace("window.UMTELeave={state,can,congedoReperibilitaIssue","window.UMTELeave={state,can,openValidity,congedoReperibilitaIssue");
-  html=html.slice(0,html.toLowerCase().lastIndexOf('</body>'))+'<script src="ability-matrix.js?v=20261214-rfi-1" defer></script>'+html.slice(html.toLowerCase().lastIndexOf('</body>'));
+  html=html.slice(0,html.toLowerCase().lastIndexOf('</body>'))+'<script src="ability-matrix.js?v=20261214-rfi-2" defer></script>'+html.slice(html.toLowerCase().lastIndexOf('</body>'));
   document.open();document.write(html);document.close();
 }
 form.onsubmit=async e=>{e.preventDefault();const button=document.getElementById('enter');button.disabled=true;status.dataset.error='false';status.textContent='Accesso in corso…';let authenticated=false;try{const {error}=await cloud.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw Error('Email o password non valide.');authenticated=true;document.getElementById('password').value='';await open();}catch(e){report(e,authenticated);}finally{button.disabled=false;}};
