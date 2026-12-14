@@ -119,9 +119,9 @@
  }
  const standbyMap={G:'GR',RISE:'RISER',RGLS:'RGLSR',FE:'FER',C:'CR'};
  const standbyReverse=Object.fromEntries(Object.entries(standbyMap).map(([a,b])=>[b,a]));
- const eligible=id=>{const p=people().find(x=>String(x.id)===String(id));return !!p&&/^(CUM|QUADRO|SPECIALISTA|SPEC\.|PROFESSIONAL)/i.test(String(p.qualification||'').trim());};
+ const eligible=id=>people().some(x=>String(x.id)===String(id));
  const flag=document.createElement('select');flag.id='bulkStandby';flag.innerHTML='<option value="">Modifica turno normalmente</option><option value="add">Aggiungi reperibilità mantenendo il turno</option><option value="remove">Rimuovi reperibilità mantenendo il turno</option>';
- const flagLabel=document.createElement('label');flagLabel.className='wide';flagLabel.textContent='Reperibilità quadri';flagLabel.append(flag);code.closest('label').before(flagLabel);
+ const flagLabel=document.createElement('label');flagLabel.className='wide';flagLabel.textContent='Reperibilità';flagLabel.append(flag);code.closest('label').before(flagLabel);
  function standbyBatch(targets,mode){
   const original=state.variations||[],next=original.slice(),blocked=[];let changed=0;
   for(const t of targets){
@@ -130,7 +130,7 @@
    if(shift===old)continue;
    const i=next.findIndex(v=>String(v.personId)===String(t.personId)&&v.date===t.date),existing=next[i];
    if(existing?.sourceLeaveId||existing?.sourceEventId|| (shift==='CR'&&api.congedoReperibilitaIssue(t.personId,t.date))){blocked.push(personName(t.personId)+' · '+t.date+': giornata vincolata');continue;}
-   const item={...existing,personId:t.personId,personName:personName(t.personId),date:t.date,shift,actualStart:existing?.actualStart||'',actualEnd:existing?.actualEnd||'',reason:existing?.reason||'',updatedAt:new Date().toISOString(),updatedBy:shared.user.name};
+   const item={...existing,personId:t.personId,personName:personName(t.personId),date:t.date,shift,actualStart:existing?.actualStart||r.actualStart||'',actualEnd:existing?.actualEnd||r.actualEnd||'',reason:existing?.reason||r.reason||'',updatedAt:new Date().toISOString(),updatedBy:shared.user.name};
    if(i>=0)next[i]=item;else next.push(item);changed++;
   }
   return {next,blocked,changed};
