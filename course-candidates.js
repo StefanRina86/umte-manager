@@ -30,7 +30,8 @@
   const best=scores[0];
   return {state:['candidate','pending','excluded'][best.score],reason:best.reason||'Nessuna propedeuticità specifica'};
  }
- const sort=(a,b)=>{const da=dateOk(a.person.hireDate)?a.person.hireDate:'9999-12-31',db=dateOk(b.person.hireDate)?b.person.hireDate:'9999-12-31';return da.localeCompare(db)||String(a.person.displayName).localeCompare(String(b.person.displayName),'it');};
+ const cidRank=p=>{const s=String(p.id??'').trim();return /^\d+$/.test(s)&&Number.isSafeInteger(Number(s))&&Number(s)>0?Number(s):Infinity;};
+ const sort=(a,b)=>{const da=cidRank(a.person),db=cidRank(b.person);return (da===db?0:da-db)||String(a.person.displayName).localeCompare(String(b.person.displayName),'it');};
  return {evaluate,sort,dateOk,rules};
 })();})(typeof window==='undefined'?globalThis:window);
 
@@ -54,12 +55,11 @@
   info.textContent='Propedeuticità: '+p.prerequisitesText+' · Preselezione professionale; requisiti generali, sanitari, titoli di studio e ammissione formale spettano alla struttura competente (SAMAC Parte Comune III.2).';
   const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)&&(!profile.value||x.qualification===profile.value)).map(person=>({person,...E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d))})).sort(E.sort);
   const labels={candidate:'Candidato',pending:'Dati insufficienti',excluded:'Non eleggibile',owned:'Già abilitato'};
-  counts.textContent=['candidate','pending','excluded','owned'].map(k=>labels[k]+': '+all.filter(x=>x.state===k).length).join(' · ')+' · Ordinamento per assunzione; date mancanti in fondo, alfabetiche.';
-  const head=el('thead'),hr=el('tr');for(const t of ['Nominativo','Nucleo','Assunzione','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
+  counts.textContent=['candidate','pending','excluded','owned'].map(k=>labels[k]+': '+all.filter(x=>x.state===k).length).join(' · ')+' · Anzianità: CID crescente (criterio UM); CID non numerici in fondo.';
+  const head=el('thead'),hr=el('tr');for(const t of ['Nominativo','Nucleo','CID','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
   const body=el('tbody');for(const row of all.filter(x=>state.value==='all'||x.state===state.value)){
    const tr=el('tr');for(const t of [row.person.displayName,row.person.nucleus])tr.append(el('td',t));
-   const td=el('td'),input=el('input');input.type='date';input.max=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');input.value=row.person.hireDate||'';input.setAttribute('aria-label','Data assunzione '+row.person.displayName);
-   input.addEventListener('change',()=>{if(input.value&&(!E.dateOk(input.value)||input.value>input.max))return;const target=api.state.peopleRecords.find(x=>String(x.id)===String(row.person.id));if(!target||!api.can('adminManage'))return;target.hireDate=input.value;api.audit('Anagrafica','Data assunzione',target.displayName);api.persist();api.renderAll();render();});td.append(input);tr.append(td);
+   tr.append(el('td',String(row.person.id??'—')));
    const result=el('td',labels[row.state]);result.style.color=row.state==='candidate'?'#226239':row.state==='excluded'?'#a22b36':'#775300';tr.append(result,el('td',row.reason));body.append(tr);
   }table.append(body);
  }
