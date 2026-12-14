@@ -234,6 +234,11 @@ async function open(){
 
   }
   html=html.replace('<script src="abilitazioni.js"></script>','<script src="abilitazioni.js?v=20261214-samac-monitoring-2"></script>');
+  html=html.replace('</body>','<script src="course-candidates.js?v=20261214-1" defer></script></body>');
+  html=html.replace('<div id="adminAbilityAdvanced" class="form-grid three">','<div id="adminAbilityAdvanced" class="form-grid three"><label>Data conseguimento<input id="adminAbilityEditAcquired" type="date"></label><label>Inizio esercizio documentato del ruolo<input id="adminAbilityExerciseSince" type="date"></label><span></span>');
+  html=html.replace("el('adminAbilityOriginalCode').value=record?.code||'';","el('adminAbilityOriginalCode').value=record?.code||'';el('adminAbilityEditAcquired').value=record?.acquiredOn||'';el('adminAbilityEditAcquired').max=todayLocal;el('adminAbilityExerciseSince').value=record?.documentedExerciseSince||'';el('adminAbilityExerciseSince').max=todayLocal;");
+  html=html.replace("let initialPlan={};if(!original)", "const editAcquired=el('adminAbilityEditAcquired').value,exerciseSince=el('adminAbilityExerciseSince').value;if(original&&((editAcquired&&editAcquired>todayLocal)||(exerciseSince&&exerciseSince>todayLocal)||(editAcquired&&exerciseSince&&exerciseSince<editAcquired))){toast('Date di conseguimento/esercizio non coerenti');return;}let initialPlan={};if(!original)");
+  html=html.replace("original?{...previous,code,role:", "original?{...previous,acquiredOn:editAcquired,documentedExerciseSince:exerciseSince,code,role:");
   document.open();document.write(html);document.close();
 }
 form.onsubmit=async e=>{e.preventDefault();const button=document.getElementById('enter');button.disabled=true;status.dataset.error='false';status.textContent='Accesso in corso…';let authenticated=false;try{const {error}=await cloud.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw Error('Email o password non valide.');authenticated=true;document.getElementById('password').value='';await open();}catch(e){report(e,authenticated);}finally{button.disabled=false;}};
