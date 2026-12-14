@@ -35,28 +35,31 @@
 })();})(typeof window==='undefined'?globalThis:window);
 
 (function(){
+ if(typeof document==='undefined')return;
  const api=window.UMTELeave,N=window.UMTE_NORMATIVE,Q=window.UMTEQualifications,V=window.UMTEScadenzeMotore,E=window.UMTECourseCandidates;
  const panel=document.getElementById('peopleOperationalPanel');if(!panel||!api?.can('adminManage')||!N||!Q||!V||!E)return;
  const el=(tag,t)=>{const x=document.createElement(tag);if(t!==undefined)x.textContent=t;return x;};
- const box=el('details');box.className='qualifications-declared';box.open=true;box.append(el('summary','Candidati ai corsi · verifica propedeuticità SAMAC'));
+ const box=el('details');box.id='umteCourseCandidates';box.className='qualifications-declared';box.open=true;box.append(el('summary','Candidati ai corsi · verifica propedeuticità SAMAC'));
  const bar=el('div');bar.className='toolbar';
  function field(label,control){const l=el('label',label);l.append(control);bar.append(l);control.addEventListener('change',render);return control;}
  const course=field('Corso RFI',el('select'));course.add(new Option('Seleziona il corso',''));for(const p of N.programs||[])if(E.rules[p.code])course.add(new Option(p.label+' · '+p.code,p.code));
  const date=field('Data inizio corso',el('input'));date.type='date';const now=new Date();date.value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  const nucleus=field('Nucleo',el('select'));nucleus.add(new Option('Tutti',''));for(const n of [...new Set(api.people().map(p=>p.nucleus).filter(Boolean))].sort())nucleus.add(new Option(n,n));
+ const profile=field('Qualifica',el('select'));profile.add(new Option('Tutte',''));for(const q of [...new Set(api.people().map(p=>p.qualification).filter(Boolean))].sort())profile.add(new Option(q,q));
  const state=field('Esito',el('select'));for(const [v,t] of [['candidate','Candidati'],['all','Tutti gli esiti'],['pending','Requisiti mancanti di evidenza'],['excluded','Non eleggibili'],['owned','Già abilitati']])state.add(new Option(t,v));
  const info=el('p'),counts=el('p'),scroll=el('div'),table=el('table');scroll.className='table-scroll';scroll.style.maxHeight='520px';scroll.append(table);box.append(bar,info,counts,scroll);panel.prepend(box);
+ const events=document.getElementById('personnelEvents');if(events){const shortcut=el('button','Trova candidati ai corsi');shortcut.type='button';shortcut.className='button secondary';shortcut.onclick=()=>{document.querySelector('[data-view="people"]')?.click();const area=document.getElementById('peopleAreaMode');if(area){area.value='operational';area.dispatchEvent(new Event('change'));}box.open=true;box.scrollIntoView({block:'start'});course.focus();};events.prepend(shortcut);}
  function render(){
   table.replaceChildren();const p=N.find(course.value);if(!p||!E.dateOk(date.value)){info.textContent='Scegli il corso e la data per ottenere la preselezione.';counts.textContent='';return;}
   info.textContent='Propedeuticità: '+p.prerequisitesText+' · Preselezione professionale; requisiti generali, sanitari, titoli di studio e ammissione formale spettano alla struttura competente (SAMAC Parte Comune III.2).';
-  const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)).map(person=>({person,...E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d))})).sort(E.sort);
+  const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)&&(!profile.value||x.qualification===profile.value)).map(person=>({person,...E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d))})).sort(E.sort);
   const labels={candidate:'Candidato',pending:'Dati insufficienti',excluded:'Non eleggibile',owned:'Già abilitato'};
   counts.textContent=['candidate','pending','excluded','owned'].map(k=>labels[k]+': '+all.filter(x=>x.state===k).length).join(' · ')+' · Ordinamento per assunzione; date mancanti in fondo, alfabetiche.';
   const head=el('thead'),hr=el('tr');for(const t of ['Nominativo','Nucleo','Assunzione','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
   const body=el('tbody');for(const row of all.filter(x=>state.value==='all'||x.state===state.value)){
    const tr=el('tr');for(const t of [row.person.displayName,row.person.nucleus])tr.append(el('td',t));
-   const td=el('td'),input=el('input');input.type='date';input.max=date.value;input.value=row.person.hireDate||'';input.setAttribute('aria-label','Data assunzione '+row.person.displayName);
-   input.addEventListener('change',()=>{if(input.value&&!E.dateOk(input.value))return;const target=api.state.peopleRecords.find(x=>String(x.id)===String(row.person.id));if(!target||!api.can('adminManage'))return;target.hireDate=input.value;api.audit('Anagrafica','Data assunzione',target.displayName);api.persist();api.renderAll();render();});td.append(input);tr.append(td);
+   const td=el('td'),input=el('input');input.type='date';input.max=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');input.value=row.person.hireDate||'';input.setAttribute('aria-label','Data assunzione '+row.person.displayName);
+   input.addEventListener('change',()=>{if(input.value&&(!E.dateOk(input.value)||input.value>input.max))return;const target=api.state.peopleRecords.find(x=>String(x.id)===String(row.person.id));if(!target||!api.can('adminManage'))return;target.hireDate=input.value;api.audit('Anagrafica','Data assunzione',target.displayName);api.persist();api.renderAll();render();});td.append(input);tr.append(td);
    const result=el('td',labels[row.state]);result.style.color=row.state==='candidate'?'#226239':row.state==='excluded'?'#a22b36':'#775300';tr.append(result,el('td',row.reason));body.append(tr);
   }table.append(body);
  }
