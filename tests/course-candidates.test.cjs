@@ -29,8 +29,8 @@ test('alternative and combined prerequisites and inactive people',()=>{
  assert.equal(check(p([v('MI.OPC.OP'),v('MI.EN.OP')]),'MI.OPC.QP.OP/T.T. Base'),'candidate');
  assert.equal(check(p([v('MI.OPC.OP')],[],{active:false}),'MI.OPC.QP.OP/Scorta MDO'),'excluded');
 });
-test('seniority uses documented date, missing dates last, no CID inference',()=>{
- const data=[{person:{displayName:'A',id:'1'}},{person:{displayName:'B',hireDate:'2012-01-01'}},{person:{displayName:'C',hireDate:'2001-06-01'}}];
- assert.deepEqual(data.sort(E.sort).map(x=>x.person.displayName),['C','B','A']);
+test('seniority uses numeric CID ascending; missing or invalid CID last',()=>{
+ const data=[{person:{displayName:'A',id:'970195',hireDate:'2001-01-01'}},{person:{displayName:'B',id:'912644'}},{person:{displayName:'C',id:'948225'}},{person:{displayName:'D',id:'invalid'}},{person:{displayName:'E'}}];
+ assert.deepEqual(data.sort(E.sort).map(x=>x.person.displayName),['B','C','A','D','E']);
  assert.equal(E.dateOk('2026-02-30'),false);
 });
