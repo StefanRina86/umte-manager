@@ -1,0 +1,64 @@
+(function(root){root.UMTECourseCandidates=(function engine(){
+ const rules={
+ 'MI.EN.OP':[[]],'MI.EN.QP.OP/AV-AC':[['MI.EN.OP']], 'MI.EN.QP.OP/DIA':[['MI.EN.OP@12e']], 'MI.EN.QP.OP/LC':[['MI.EN.OP@6e']], 'MI.EN.QP.OP/SSE':[['MI.EN.OP@6e']], 'MI.EN.QP.OP/LC 25 kV':[['MI.EN.QP.OP/LC']], 'MI.EN.QP.OP/SSE 25 kV':[['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/CONFINE':[['MI.EN.QP.OP/LC'],['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/CONF. DOTE':[['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/LP':[['MI.EN.QP.OP/LC'],['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/LFM-MT-GAL':[['MI.EN.OP@6e'],['MI.IS.MAN']], 'MI.EN.QP.MAN/LC':[['MI.EN.QP.OP/LC@6']], 'MI.EN.QP.MAN/SSE':[['MI.EN.QP.OP/SSE@6']], 'MI.EN.DOTE':[[]], 'MI.EN.QP/DOTE 25kV':[['MI.EN.DOTE']], 'MI.EN.QP/DPRET':[['MI.EN.DOTE'],['MI.EN.QP.OP/SSE']], 'MI.OPC.QP.OP/Guida MDO':[['MI.ARM.OP'],['MI.EN.OP'],['MI.IS.OP'],['MI.TLC.OP']], 'MI.OPC.QP.OP/Guida MDO TE':[['MI.OPC.QP.OP/Guida MDO']], 'MI.OPC.QP.OP/METT':[['MI.ARM.OP'],['MI.IS.OP'],['MI.TLC.OP']], 'MI.OPC.QP.OP/METT 25kV':[['MI.OPC.QP.OP/METT']], 'MI.OPC.OP':[['MI.ARM.OP@6e'],['MI.EN.QP.OP/LC'],['MI.EN.QP.OP/SSE'],['MI.EN.QP.OP/LFM-MT-GAL'],['MI.IS.MAN'],['MI.TLC.OP@9t']], 'MI.OPC.OP/SIPAC':[['MI.OPC.OP@6']], 'MI.OPC.OP/Confini':[['MI.OPC.OP']], 'MI.OPC.OP/ Dispositivi di emergenza':[['MI.OPC.OP']], 'MI.OPC.QP.OP/T.T. Base':[['MI.OPC.OP','MI.OPC.QP.OP/METT']], 'MI.OPC.QP.OP/T.T. Base 25 kV':[['MI.OPC.OP','MI.OPC.QP.OP/METT 25kV']], 'MI.OPC.QP.OP/Scorta MDO':[['MI.OPC.OP']], 'MI.OPC.QP.OP/Scorta MDO Confini':[['MI.OPC.QP.OP/Scorta MDO']], 'MI.OPC.QP.OP/Scorta MDO TE':[['MI.OPC.QP.OP/Scorta MDO']], 'MI.OPC.QP.OP/Gestore TWS':[['MI.OPC.OP']], 'MI.OPC.QP.OP/Progettista TWS':[['MI.OPC.QP.OP/Gestore TWS']], 'MI.CEI':[[]]};
+ const dateOk=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T12:00Z').toISOString().slice(0,10)===d;
+ const plus=(d,m)=>{const [y,mo,day]=d.split('-').map(Number),x=new Date(Date.UTC(y,mo-1+m,1,12));x.setUTCDate(Math.min(day,new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate()));return x.toISOString().slice(0,10);};
+ function evaluate(person,code,asOf,Q,validityState){
+  if(person.active===false)return {state:'excluded',reason:'Non in servizio'};
+  const matches=(a,b)=>Q.matches(a,b);
+  const records=c=>(person.validities||[]).filter(v=>matches(v.code,c));
+  const owned=c=>records(c).length>0||(person.skills||[]).some(s=>{const x=Q.skill(s).code;return x&&matches(x,c);});
+  if(owned(code)||(code==='MI.OPC.QP.OP/METT'&&owned('MI.EN.OP')))return {state:'owned',reason:'Già posseduta o compresa nel percorso'};
+  const options=rules[code];if(!options)return {state:'pending',reason:'Regola non configurata'};
+  function req(token){
+   const [c,term]=token.split('@');let rr=records(c);
+   if(c==='MI.OPC.QP.OP/METT'&&owned('MI.EN.OP'))rr=rr.concat(records('MI.EN.OP'));
+   if(!owned(c)&&!(c==='MI.OPC.QP.OP/METT'&&owned('MI.EN.OP')))return [2,'Manca '+c];
+   if(rr.some(v=>validityState(v,asOf)==='expired'))return [2,'Scaduta/KO: '+c];
+   if(!rr.some(v=>['valid','expiring'].includes(validityState(v,asOf))))return [1,'Validità formale non completa: '+c];
+   if(term){
+    const months=parseInt(term,10);
+    if(term.endsWith('t'))return [1,'Anzianità del contesto TLC non documentata'];
+    const field=term.endsWith('e')?'documentedExerciseSince':'acquiredOn';
+    const ds=rr.map(v=>v[field]).filter(dateOk).sort();
+    if(!ds.length)return [1,months+' mesi di '+(term.endsWith('e')?'esercizio documentato':'possesso')+' non attestati: '+c];
+    if(plus(ds[0],months)>asOf)return [2,'Requisito temporale non maturato: '+c+' (dal '+plus(ds[0],months)+')'];
+   }
+   return [0,c];
+  }
+  const scores=options.map(group=>{const rs=group.map(req);return{score:Math.max(0,...rs.map(x=>x[0])),reason:rs.map(x=>x[1]).join(' · ')}}).sort((a,b)=>a.score-b.score);
+  const best=scores[0];
+  return {state:['candidate','pending','excluded'][best.score],reason:best.reason||'Nessuna propedeuticità specifica'};
+ }
+ const sort=(a,b)=>{const da=dateOk(a.person.hireDate)?a.person.hireDate:'9999-12-31',db=dateOk(b.person.hireDate)?b.person.hireDate:'9999-12-31';return da.localeCompare(db)||String(a.person.displayName).localeCompare(String(b.person.displayName),'it');};
+ return {evaluate,sort,dateOk,rules};
+})();})(typeof window==='undefined'?globalThis:window);
+
+(function(){
+ const api=window.UMTELeave,N=window.UMTE_NORMATIVE,Q=window.UMTEQualifications,V=window.UMTEScadenzeMotore,E=window.UMTECourseCandidates;
+ const panel=document.getElementById('peopleOperationalPanel');if(!panel||!api?.can('adminManage')||!N||!Q||!V||!E)return;
+ const el=(tag,t)=>{const x=document.createElement(tag);if(t!==undefined)x.textContent=t;return x;};
+ const box=el('details');box.className='qualifications-declared';box.open=true;box.append(el('summary','Candidati ai corsi · verifica propedeuticità SAMAC'));
+ const bar=el('div');bar.className='toolbar';
+ function field(label,control){const l=el('label',label);l.append(control);bar.append(l);control.addEventListener('change',render);return control;}
+ const course=field('Corso RFI',el('select'));course.add(new Option('Seleziona il corso',''));for(const p of N.programs||[])if(E.rules[p.code])course.add(new Option(p.label+' · '+p.code,p.code));
+ const date=field('Data inizio corso',el('input'));date.type='date';const now=new Date();date.value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ const nucleus=field('Nucleo',el('select'));nucleus.add(new Option('Tutti',''));for(const n of [...new Set(api.people().map(p=>p.nucleus).filter(Boolean))].sort())nucleus.add(new Option(n,n));
+ const state=field('Esito',el('select'));for(const [v,t] of [['candidate','Candidati'],['all','Tutti gli esiti'],['pending','Requisiti mancanti di evidenza'],['excluded','Non eleggibili'],['owned','Già abilitati']])state.add(new Option(t,v));
+ const info=el('p'),counts=el('p'),scroll=el('div'),table=el('table');scroll.className='table-scroll';scroll.style.maxHeight='520px';scroll.append(table);box.append(bar,info,counts,scroll);panel.prepend(box);
+ function render(){
+  table.replaceChildren();const p=N.find(course.value);if(!p||!E.dateOk(date.value)){info.textContent='Scegli il corso e la data per ottenere la preselezione.';counts.textContent='';return;}
+  info.textContent='Propedeuticità: '+p.prerequisitesText+' · Preselezione professionale; requisiti generali, sanitari, titoli di studio e ammissione formale spettano alla struttura competente (SAMAC Parte Comune III.2).';
+  const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)).map(person=>({person,...E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d))})).sort(E.sort);
+  const labels={candidate:'Candidato',pending:'Dati insufficienti',excluded:'Non eleggibile',owned:'Già abilitato'};
+  counts.textContent=['candidate','pending','excluded','owned'].map(k=>labels[k]+': '+all.filter(x=>x.state===k).length).join(' · ')+' · Ordinamento per assunzione; date mancanti in fondo, alfabetiche.';
+  const head=el('thead'),hr=el('tr');for(const t of ['Nominativo','Nucleo','Assunzione','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
+  const body=el('tbody');for(const row of all.filter(x=>state.value==='all'||x.state===state.value)){
+   const tr=el('tr');for(const t of [row.person.displayName,row.person.nucleus])tr.append(el('td',t));
+   const td=el('td'),input=el('input');input.type='date';input.max=date.value;input.value=row.person.hireDate||'';input.setAttribute('aria-label','Data assunzione '+row.person.displayName);
+   input.addEventListener('change',()=>{if(input.value&&!E.dateOk(input.value))return;const target=api.state.peopleRecords.find(x=>String(x.id)===String(row.person.id));if(!target||!api.can('adminManage'))return;target.hireDate=input.value;api.audit('Anagrafica','Data assunzione',target.displayName);api.persist();api.renderAll();render();});td.append(input);tr.append(td);
+   const result=el('td',labels[row.state]);result.style.color=row.state==='candidate'?'#226239':row.state==='excluded'?'#a22b36':'#775300';tr.append(result,el('td',row.reason));body.append(tr);
+  }table.append(body);
+ }
+ document.addEventListener('umte-render',render);render();
+})();
