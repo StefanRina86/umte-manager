@@ -161,6 +161,7 @@ export function visibleBaseline(baseline,data,user){
  return out;
 }
 export function applyPatch(data,patch,user){const next=structuredClone(data),perms=permissions[user.role]||[];for(const [key,value] of Object.entries(patch)){if(key==='auditLog')continue;
+ if(key==='medicalDeadlines'){if(user.role!=='owner')throw Error('Operazione non autorizzata: '+key);next[key]=structuredClone(value);continue;}
  if(key==='competencies'){
   if(!Array.isArray(value))throw Error('Elenco competenze non valido');
   const records=new Map((data.competencies||[]).map(row=>[sid(row.id),row]));
