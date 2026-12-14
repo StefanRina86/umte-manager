@@ -117,8 +117,26 @@
   for(const item of draft){const result=evaluations.find(entry=>String(entry.target.personId)===String(item.personId)&&entry.target.date===item.date)?.result||{level:'green',detail:'Modifica multipla'};item.level=result.level;item.detail=result.detail;}
   return{next:[...remaining,...draft],draft,evaluations,removed:targets.length-draft.length};
  }
+ const standbyMap={G:'GR',RISE:'RISER',RGLS:'RGLSR',FE:'FER',C:'CR'};
+ const standbyReverse=Object.fromEntries(Object.entries(standbyMap).map(([a,b])=>[b,a]));
+ const eligible=id=>{const p=people().find(x=>String(x.id)===String(id));return !!p&&/^(CUM|QUADRO|SPECIALISTA|SPEC\.|PROFESSIONAL)/i.test(String(p.qualification||'').trim());};
+ const flag=document.createElement('select');flag.id='bulkStandby';flag.innerHTML='<option value="">Modifica turno normalmente</option><option value="add">Aggiungi reperibilità mantenendo il turno</option><option value="remove">Rimuovi reperibilità mantenendo il turno</option>';
+ const flagLabel=document.createElement('label');flagLabel.className='wide';flagLabel.textContent='Reperibilità quadri';flagLabel.append(flag);code.closest('label').before(flagLabel);
+ function standbyBatch(targets,mode){
+  const original=state.variations||[],next=original.slice(),blocked=[];let changed=0;
+  for(const t of targets){
+   const r=api.record(t.personId,t.date),old=normalize(r?.effective),shift=mode==='add'?(standbyMap[old]|| (standbyReverse[old]?old:'')):(standbyReverse[old]||old);
+   if(!eligible(t.personId)||!r||!shift){blocked.push(personName(t.personId)+' · '+t.date+': turno o profilo non compatibile');continue;}
+   if(shift===old)continue;
+   const i=next.findIndex(v=>String(v.personId)===String(t.personId)&&v.date===t.date),existing=next[i];
+   if(existing?.sourceLeaveId||existing?.sourceEventId|| (shift==='CR'&&api.congedoReperibilitaIssue(t.personId,t.date))){blocked.push(personName(t.personId)+' · '+t.date+': giornata vincolata');continue;}
+   const item={...existing,personId:t.personId,personName:personName(t.personId),date:t.date,shift,actualStart:existing?.actualStart||'',actualEnd:existing?.actualEnd||'',reason:existing?.reason||'',updatedAt:new Date().toISOString(),updatedBy:shared.user.name};
+   if(i>=0)next[i]=item;else next.push(item);changed++;
+  }
+  return {next,blocked,changed};
+ }
  function updatePreview(){
-  const targets=targetList(),shift=normalize(code.value);if(!targets.length||!shift){preview.textContent='Seleziona almeno una giornata e un turno.';return null;}
+  const targets=targetList(),shift=normalize(code.value);if(flag.value){code.disabled=start.disabled=end.disabled=reason.disabled=true;const b=standbyBatch(targets,flag.value);errors.hidden=!b.blocked.length;errors.textContent=b.blocked.join(' · ');preview.textContent=b.changed+' giornate da aggiornare, turni e orari mantenuti.';return b.blocked.length?null:b;}code.disabled=reason.disabled=false;if(!targets.length||!shift){preview.textContent='Seleziona almeno una giornata e un turno.';return null;}
   const isCongedoReperibile=shift==='CR';
   start.disabled=end.disabled=isCongedoReperibile;
   if(isCongedoReperibile)start.value=end.value='';
@@ -137,15 +155,15 @@
   return batch;
  }
  function openDialog(){
-  if(!selected.size)return;const source=document.getElementById('variationShift');code.innerHTML=source?.innerHTML||'';code.value=source?.value||code.querySelector('option')?.value||'';start.value='';end.value='';reason.value='';errors.hidden=true;
+  if(!selected.size)return;flag.value='';flagLabel.hidden=!targetList().every(t=>eligible(t.personId));const source=document.getElementById('variationShift');code.innerHTML=source?.innerHTML||'';code.value=source?.value||code.querySelector('option')?.value||'';start.value='';end.value='';reason.value='';errors.hidden=true;
   const targets=targetList(),persons=new Set(targets.map(item=>String(item.personId))).size;dialog.querySelector('#bulkShiftSummary').textContent=`${targets.length} giornate selezionate · ${persons} ${persons===1?'persona':'persone'} · la stessa modifica verrà applicata a tutte.`;
   updatePreview();dialog.showModal();
  }
  toggle.addEventListener('click',()=>setActive(!active));clear.addEventListener('click',clearSelection);apply.addEventListener('click',openDialog);
- dialog.querySelectorAll('[data-bulk-close]').forEach(button=>button.addEventListener('click',()=>dialog.close()));[code,start,end].forEach(input=>input.addEventListener('change',updatePreview));reason.addEventListener('input',updatePreview);
+ dialog.querySelectorAll('[data-bulk-close]').forEach(button=>button.addEventListener('click',()=>dialog.close()));[code,start,end,flag].forEach(input=>input.addEventListener('change',updatePreview));reason.addEventListener('input',updatePreview);
  form.addEventListener('submit',event=>{
   event.preventDefault();if(!allowedRoles.has(window.UMTE_SHARED?.user?.role)||!api.can?.('variation'))return;
-  const targets=targetList(),shift=normalize(code.value);if(!targets.length||!shift)return;
+  const targets=targetList(),shift=normalize(code.value);if(flag.value){const b=updatePreview();if(!b)return;state.variations=b.next;api.invalidateShiftIndexes();api.audit?.('Presenze','Reperibilità multipla',String(b.changed));api.persist();dialog.close();setActive(false);api.renderAll?.();return;}if(!targets.length||!shift)return;
   for(const target of targets)if(window.UMTE_LEAVE_GUARD&&!window.UMTE_LEAVE_GUARD(target.personId,target.date,shift))return;
   const batch=updatePreview();if(!batch)return;
   state.variations=batch.next;
