@@ -22,7 +22,12 @@ test('authenticated bootstrap produces complete, syntactically valid application
  assert.match(rendered,/id="accountingType"/,'competence type filter is rendered');
  assert.match(rendered,/id="variationStandby"/,'manager standby control is rendered');
  assert.match(rendered,/function competenceHasType\(record,type\)/,'competence type matching is rendered');
- for(const name of ['stefano','rinaldi','luca','sacco','roberto','zaza'])assert.ok(rendered.includes(name),'standby manager token is rendered: '+name);
+ assert.match(rendered,/function standbyTarget\(code,mode\)/,'standby conversion is available for all authorized personnel');
+ const converter=rendered.match(/function standbyTarget\(code,mode\)\{[^\n]+\}/)?.[0];assert.ok(converter);
+ const standby=vm.runInNewContext(converter+';standbyTarget');
+ for(const [normal,rep] of [['G','GR'],['RISE','RISER'],['RGLS','RGLSR'],['FE','FER'],['C','CR']]){assert.equal(standby(normal,'add'),rep);assert.equal(standby(rep,'remove'),normal);}
+ assert.match(rendered,/course-candidates\.js/,'course candidate module is loaded');
+ assert.match(rendered,/id="adminAbilityQuick"/,'simplified acquisition form is rendered');
  assert.match(rendered,/standby-badge/,'standby badge is rendered');
  assert.ok(!rendered.includes('Warning: truncated output'),'tool output must never become source code');
  let count=0;
