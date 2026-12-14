@@ -23,4 +23,39 @@
   paintOperational();
   new MutationObserver(paintOperational).observe(document.getElementById('validitySummary'),{childList:true});
   detail.after(operational);
+
+  // Read-only planning overview. A TE-D attendance entry is not itself proof of a particular role.
+  const monitor=document.createElement('section');monitor.className='qualifications-declared';monitor.id='umteSamacMonitoring';monitor.hidden=true;
+  const formatDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):'—';
+  function paintMonitoring(){
+    const personId=String(document.getElementById('validityDialog')?.dataset.personId||'');
+    const person=api.people().find(p=>String(p.id)===personId);
+    const entries=(person?.validities||[]).filter(v=>v.acquiredOn&&v.exerciseReviewDue);
+    monitor.hidden=!entries.length;
+    if(!entries.length){monitor.replaceChildren();return;}
+    const current=api.state||window.UMTE_SHARED?.data||{};
+    const activities=new Map((current.activities||[]).map(a=>[String(a.id),a]));
+    const diary=(current.activityDiary||[]).filter(d=>d.completed===true&&d.ctConfirmedAt&&Array.isArray(d.actualPeopleIds)&&d.actualPeopleIds.map(String).includes(personId));
+    const normalize=s=>String(s||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
+    const labelByCode={'MI.OPC.QP.OP/SCORTAMDO':'Scorta mezzi d’opera','MI.OPC.QP.OP/GUIDAMDO':'Guida mezzi d’opera','MI.OPC.OP':'Organizzazione protezione cantiere (OPC)'};
+    const heading=document.createElement('h3');heading.textContent='Monitoraggio esercizio e mantenimento';
+    const note=document.createElement('p');note.textContent='Le date di monitoraggio non sostituiscono le scadenze ufficiali. I rapportini con presenza e incarico programmato sono evidenze candidate, non conferme automatiche del ruolo effettivamente svolto.';
+    const scroll=document.createElement('div');scroll.className='table-scroll';
+    const table=document.createElement('table');
+    table.innerHTML='<thead><tr><th>Abilitazione</th><th>Decorrenza</th><th>Soglia 12 mesi</th><th>Soglia 3 anni</th><th>MC annuale</th><th>Ultima attività candidata</th></tr></thead><tbody></tbody>';
+    for(const v of entries){
+      const label=labelByCode[normalize(v.code)];
+      const candidates=label?diary.filter(d=>d.date>=v.acquiredOn&&String(activities.get(String(d.activityId))?.roleAssignments?.[label]||'')===personId).map(d=>d.date).sort():[];
+      const row=document.createElement('tr');
+      for(const value of [v.role||v.code,formatDate(v.acquiredOn),formatDate(v.exerciseReviewDue),formatDate(v.revocationReviewAfter),String(v.nextAnnualMaintenancePlanningYear||'—'),formatDate(candidates.at(-1))]){
+        const td=document.createElement('td');td.textContent=value;row.append(td);
+      }
+      table.tBodies[0].append(row);
+    }
+    scroll.append(table);monitor.replaceChildren(heading,note,scroll);
+  }
+  operational.after(monitor);
+  new MutationObserver(paintMonitoring).observe(document.getElementById('validitySummary'),{childList:true});
+  document.addEventListener('umte-render',paintMonitoring);paintMonitoring();
+
 })();
