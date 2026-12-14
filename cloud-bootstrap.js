@@ -234,7 +234,7 @@ async function open(){
 
   }
   html=html.replace('<script src="abilitazioni.js"></script>','<script src="abilitazioni.js?v=20261214-samac-monitoring-2"></script>');
-  {const i=html.toLowerCase().lastIndexOf('</body>');if(i>=0)html=html.slice(0,i)+'<script src="course-candidates.js?v=20261214-2" defer></script>'+html.slice(i);}
+  {const i=html.toLowerCase().lastIndexOf('</body>');if(i>=0)html=html.slice(0,i)+'<script src="course-candidates.js?v=20261214-3" defer></script>'+html.slice(i);}
   html=html.replace('<div id="adminAbilityAdvanced" class="form-grid three">','<div id="adminAbilityAdvanced" class="form-grid three"><label>Data conseguimento<input id="adminAbilityEditAcquired" type="date"></label><label>Inizio esercizio documentato del ruolo<input id="adminAbilityExerciseSince" type="date"></label><span></span>');
   html=html.replace("el('adminAbilityOriginalCode').value=record?.code||'';","el('adminAbilityOriginalCode').value=record?.code||'';el('adminAbilityEditAcquired').value=record?.acquiredOn||'';el('adminAbilityEditAcquired').max=todayLocal;el('adminAbilityExerciseSince').value=record?.documentedExerciseSince||'';el('adminAbilityExerciseSince').max=todayLocal;");
   html=html.replace("let initialPlan={};if(!original)", "const editAcquired=el('adminAbilityEditAcquired').value,exerciseSince=el('adminAbilityExerciseSince').value;if(original&&((editAcquired&&editAcquired>todayLocal)||(exerciseSince&&exerciseSince>todayLocal)||(editAcquired&&exerciseSince&&exerciseSince<editAcquired))){toast('Date di conseguimento/esercizio non coerenti');return;}let initialPlan={};if(!original)");
