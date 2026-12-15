@@ -26,10 +26,10 @@
   toolbar.querySelector('#shiftSearch')?.closest('label')?.insertAdjacentElement('afterend',filterToggle);
  }
  const host=document.createElement('section');host.className='umte-mobile-week';
- host.setAttribute('aria-label','Turni settimanali per squadra');
+ host.setAttribute('aria-label','Turni settimanali per nucleo');
  const controls=document.createElement('div');controls.className='umte-mobile-week-tools';
- const selection=document.createElement('label');selection.textContent='Squadra da visualizzare';
- const select=document.createElement('select');select.setAttribute('aria-label','Scegli nucleo e squadra');selection.append(select);
+ const selection=document.createElement('label');selection.textContent='Nucleo da visualizzare';
+ const select=document.createElement('select');select.setAttribute('aria-label','Scegli nucleo');selection.append(select);
  const toggle=document.createElement('button');toggle.type='button';toggle.className='umte-mobile-view-toggle';toggle.textContent='Visualizza tabella completa';toggle.setAttribute('aria-expanded','false');
  const cards=document.createElement('div');cards.className='umte-mobile-week-cards';
  controls.append(selection,toggle);host.append(controls,cards);
@@ -41,7 +41,7 @@
   toggle.textContent=table?'Visualizza tabella completa':'Passa alle schede';
   toggle.setAttribute('aria-expanded',String(!table));
  });
- let chosen='__all__',scheduled=false;
+ const nucleusFilter=document.getElementById('shiftNucleus'),teamFilter=document.getElementById('shiftTeam');let chosen='__all__',scheduled=false;
  const text=(tag,value,className)=>{
   const e=document.createElement(tag);e.textContent=value||'';
   if(className)e.className=className;
@@ -60,14 +60,14 @@
    if(row.classList.contains('team-row')){
     const team=row.querySelector('strong')?.textContent?.trim()||row.querySelector('.team-name')?.textContent?.trim()||row.children[0]?.textContent?.trim()||'Squadra';
     const label=[nucleus,team].filter(Boolean).join(' · ');
-    group={label,teamRow:row,people:[]};groups.push(group);continue;
+    group={label,nucleus:nucleus.replace(/^Nucleo\s+/i,''),teamRow:row,people:[]};groups.push(group);continue;
    }
    const person=row.querySelector('.person-cell strong');
    if(!person)continue;
    const cells=[...row.querySelectorAll('td[data-day-person]')];
    if(!cells.length)continue;
    if(!group){
-    group={label:nucleus||'Personale',teamRow:null,people:[]};groups.push(group);
+    group={label:nucleus||'Personale',nucleus:nucleus.replace(/^Nucleo\s+/i,''),teamRow:null,people:[]};groups.push(group);
    }
    group.people.push({row,name:person.textContent.trim(),cells});
   }
@@ -75,15 +75,16 @@
  }
  function render(){
   const groups=records();
-  if(chosen!=='__all__'&&!groups.some(group=>group.label===chosen))chosen='__all__';
-  const optionLabels=['Tutti i nuclei / squadre',...groups.map(group=>group.label+' ('+group.people.length+')')];
-  if(select.options.length!==optionLabels.length||optionLabels.some((label,index)=>select.options[index]?.textContent!==label)){
-   select.replaceChildren(new Option(optionLabels[0],'__all__'),...groups.map((group,index)=>new Option(optionLabels[index+1],group.label)));
-  }
+  const totals=new Map();for(const g of groups)if(g.nucleus)totals.set(g.nucleus,(totals.get(g.nucleus)||0)+g.people.length);
+  const nuclei=nucleusFilter?[...nucleusFilter.options].filter(o=>o.value).map(o=>({value:o.value,label:o.textContent.trim()})):[...totals.keys()].map(n=>({value:n,label:n}));
+  if(nucleusFilter)chosen=nucleusFilter.value||'__all__';
+  if(chosen!=='__all__'&&!nuclei.some(n=>n.value===chosen))chosen='__all__';
+  const options=[['__all__','Tutti i nuclei'],...nuclei.map(n=>[n.value,n.label])];
+  if(select.options.length!==options.length||options.some(([value,label],i)=>select.options[i]?.value!==value||select.options[i]?.textContent!==label))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
   select.value=chosen;
-  selection.classList.toggle('umte-single-week-group',groups.length<=1);
+  selection.classList.toggle('umte-single-week-group',nuclei.length===0);
   cards.replaceChildren();
-  const visible=chosen==='__all__'?groups:groups.filter(g=>g.label===chosen);
+  const visible=nucleusFilter||chosen==='__all__'?groups:groups.filter(g=>g.nucleus===chosen);
   if(!visible.length){cards.append(text('p','Nessun turno per i filtri selezionati.'));return;}
   for(const group of visible){
   cards.append(text('h3',group.label));
@@ -121,7 +122,8 @@
   }
   }
  }
- select.addEventListener('change',()=>{chosen=select.value;render();});
+ select.addEventListener('change',()=>{chosen=select.value;if(nucleusFilter){if(teamFilter)teamFilter.value='';nucleusFilter.value=chosen==='__all__'?'':chosen;nucleusFilter.dispatchEvent(new Event('change',{bubbles:true}));}render();});
+ nucleusFilter?.addEventListener('change',render);
  const observer=new MutationObserver(()=>{
   if(scheduled)return;scheduled=true;
   requestAnimationFrame(()=>{scheduled=false;render();});
