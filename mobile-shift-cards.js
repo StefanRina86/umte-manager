@@ -8,7 +8,7 @@
  scroll.classList.add('umte-original-week-table');
  const toolbar=document.querySelector('#shiftWeeklyPanel > .toolbar');
  if(toolbar){
-  const filters=['shiftNucleus','shiftTeam','shiftView'].map(id=>document.getElementById(id)).filter(Boolean);
+  const filters=['shiftTeam','shiftView'].map(id=>document.getElementById(id)).filter(Boolean);
   const filterToggle=document.createElement('button');
   filterToggle.type='button';filterToggle.className='umte-week-filter-toggle';
   filterToggle.setAttribute('aria-expanded','false');
@@ -19,6 +19,7 @@
   }
   updateFilterLabel();
   for(const field of filters)field.addEventListener('change',updateFilterLabel);
+  document.getElementById('shiftNucleus')?.addEventListener('change',updateFilterLabel);
   filterToggle.onclick=()=>{
    const expanded=toolbar.classList.toggle('umte-week-filters-open');
    filterToggle.setAttribute('aria-expanded',String(expanded));
@@ -28,17 +29,17 @@
  const host=document.createElement('section');host.className='umte-mobile-week';
  host.setAttribute('aria-label','Turni settimanali per nucleo');
  const controls=document.createElement('div');controls.className='umte-mobile-week-tools';
- const selection=document.createElement('label');selection.textContent='Nucleo da visualizzare';
+ const selection=document.createElement('label');selection.textContent='Nucleo';
  const select=document.createElement('select');select.setAttribute('aria-label','Scegli nucleo');selection.append(select);
- const toggle=document.createElement('button');toggle.type='button';toggle.className='umte-mobile-view-toggle';toggle.textContent='Visualizza tabella completa';toggle.setAttribute('aria-expanded','false');
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='umte-mobile-view-toggle';toggle.textContent='Tabella';toggle.setAttribute('aria-expanded','false');
  const cards=document.createElement('div');cards.className='umte-mobile-week-cards';
  controls.append(selection,toggle);host.append(controls,cards);
  scroll.insertAdjacentElement('beforebegin',host);
- section.dataset.mobileTable='yes';toggle.textContent='Passa alle schede';toggle.setAttribute('aria-expanded','true');
+ section.dataset.mobileTable='yes';toggle.textContent='Schede';toggle.setAttribute('aria-expanded','true');
  toggle.addEventListener('click',()=>{
   const table=section.dataset.mobileTable==='yes';
   section.dataset.mobileTable=table?'no':'yes';
-  toggle.textContent=table?'Visualizza tabella completa':'Passa alle schede';
+  toggle.textContent=table?'Tabella':'Schede';
   toggle.setAttribute('aria-expanded',String(!table));
  });
  const nucleusFilter=document.getElementById('shiftNucleus'),teamFilter=document.getElementById('shiftTeam');let chosen='__all__',scheduled=false;
