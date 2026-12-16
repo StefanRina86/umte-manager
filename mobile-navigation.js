@@ -5,13 +5,15 @@ function init(){
  const root=document.querySelector('.umte-mobilebar');
  if(!root||root.dataset.umteNavFixed)return;
  root.dataset.umteNavFixed='yes';
+ const menuTriggers=[...document.querySelectorAll('#umte-mobile-menu, .topbar .menu-toggle')];
  const shortcuts=[
   ['dashboard','dashboard','Oggi'],['turni','shifts','Turni'],['attivita','activities','Attività'],
   ['rapportini','reports','Rapportini'],['altro','','Altro']
  ];
- const moreTargets=[
-  ['competencies','Competenze'],['people','Personale e abilitazioni'],['personnelEvents','Corsi e visite'],
-  ['requests','Segnalazioni e richieste'],['administration','Amministrazione']
+ const menuGroups=[
+  ['Operatività',[['dashboard','Dashboard'],['shifts','Turni e presenze'],['activities','Programma attività'],['reports','Rapportini e moduli'],['competencies','Competenze']]],
+  ['Personale',[['people','Personale e abilitazioni'],['personnelEvents','Corsi e visite'],['requests','Segnalazioni e richieste']]],
+  ['Archivio e gestione',[['dossiers','Verbali e Gantt'],['matApp','Materiali e rifiuti'],['administration','Amministrazione']]]
  ];
  const buttons=new Map();
  for(const [key,target,label] of shortcuts){
@@ -30,10 +32,10 @@ function init(){
  function syncVisibleButtons(){
   const activeView=document.querySelector('.nav-item.active')?.dataset.view;
   for(const [key,{button,target}] of buttons){
-   const permitted=key==='altro'||Boolean(authorizedButton(target));
+   const permitted=key==='altro'?!menuTriggers.some(node=>node.getClientRects().length>0):Boolean(authorizedButton(target));
    button.hidden=!permitted;button.style.display=permitted?'':'none';
    button.disabled=!permitted;
-   const current=key==='altro'?moreTargets.some(([view])=>view===activeView):target===activeView;
+   const current=key==='altro'?menuGroups.some(([,items])=>items.some(([view])=>view===activeView)):target===activeView;
    if(permitted&&current)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   }
  }
@@ -49,16 +51,21 @@ function init(){
   dialog.setAttribute('aria-labelledby','umte-mobile-sheet-title');
   const card=document.createElement('section');
   const head=document.createElement('header');
-  const title=document.createElement('h2');title.id='umte-mobile-sheet-title';title.textContent='Altre funzioni';
+  const title=document.createElement('h2');title.id='umte-mobile-sheet-title';title.textContent='Menu';
   const close=document.createElement('button');close.type='button';close.textContent='Chiudi';close.autofocus=true;
   head.append(title,close);card.append(head);
   const items=document.createElement('div');items.id='umsItems';
-  for(const [view,label] of moreTargets){
-   const nav=authorizedButton(view);
-   if(!nav)continue;
-   const button=document.createElement('button');button.type='button';button.textContent=label;
-   button.onclick=()=>{dialog.close();navigate(nav);};
-   items.append(button);
+  const activeView=document.querySelector('.nav-item.active')?.dataset.view;
+  for(const [group,targets] of menuGroups){
+   const menuSection=document.createElement('section'),heading=document.createElement('h3');
+   heading.textContent=group;menuSection.append(heading);
+   for(const [view,label] of targets){
+    const nav=authorizedButton(view);if(!nav)continue;
+    const button=document.createElement('button');button.type='button';button.textContent=label;
+    if(activeView===view)button.setAttribute('aria-current','page');
+    button.onclick=()=>{dialog.close();navigate(nav);};menuSection.append(button);
+   }
+   if(menuSection.children.length>1)items.append(menuSection);
   }
   if(!items.children.length){
    const message=document.createElement('p');message.textContent='Nessuna altra funzione autorizzata.';
@@ -72,7 +79,9 @@ function init(){
  }
  syncVisibleButtons();
  document.addEventListener('umte-render',syncVisibleButtons);
- for(const button of document.querySelectorAll('#umte-mobile-menu, .topbar .menu-toggle')){
+ const sidebar=document.querySelector('.sidebar nav');if(sidebar)new MutationObserver(syncVisibleButtons).observe(sidebar,{subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
+ window.addEventListener('resize',syncVisibleButtons);
+ for(const button of menuTriggers){
   button.setAttribute('aria-label','Apri menu delle funzioni');
   button.addEventListener('click',event=>{
    if(!matchMedia('(max-width:820px)').matches)return;
