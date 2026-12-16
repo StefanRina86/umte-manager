@@ -80,7 +80,7 @@ async function open(){
  if(new URLSearchParams(location.search).has('accessi'))return accessManager(payload);
  window.UMTE_SHARED=payload;window.UMTE_BASELINE=payload.baseline;delete payload.baseline;
  const response=await nativeFetch('app.html?v=20261214-reperibilita-3',{cache:'no-store'});if(!response.ok)throw Error('Applicazione non disponibile.');
- let html=(await response.text()).replace('<head>','<head><script src="cloud-save-conflict.js?v=equivalent-records-20261126-1112"></script><script src="cloud-runtime.js?v=20261216-confirm-save-1"></script><link rel="stylesheet" href="mobile-improvements.css?v=20261108">');
+ let html=(await response.text()).replace('<head>','<head><script src="cloud-save-conflict.js?v=equivalent-records-20261126-1112"></script><script src="cloud-runtime.js?v=20261216-security-memory-1"></script><link rel="stylesheet" href="mobile-improvements.css?v=20261108">');
  if(payload.capabilities?.energyMaintenance){
    const replace=(before,after)=>{if(!html.includes(before))throw Error('Versione applicativo incompatibile con gli aggiornamenti: '+before.slice(0,45));html=html.replace(before,after);};
    replace('<script src="formazione-regole.js"></script>','<script src="formazione-regole-energia.js"></script>');
@@ -280,6 +280,31 @@ async function open(){
   html=html.replace('<p class="resource-mobile-legend">Numero = disponibili · tocca per il dettaglio · — nessuno in servizio</p><div class="table-wrap">','<p class="resource-mobile-legend">Numero = disponibili · tocca per il dettaglio · — nessuno in servizio</p><div class="table-wrap" tabindex="0" role="region" aria-label="Risorse settimanali: scorri per vedere date e turni">');
   document.open();document.write(html);document.close();
 }
-form.onsubmit=async e=>{e.preventDefault();const button=document.getElementById('enter');button.disabled=true;status.dataset.error='false';status.textContent='Accesso in corso…';let authenticated=false;try{const {error}=await cloud.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});if(error)throw Error('Email o password non valide.');authenticated=true;document.getElementById('password').value='';await open();}catch(e){report(e,authenticated);}finally{button.disabled=false;}};
-try{const {data}=await cloud.auth.getSession();if(data.session)await open();else status.textContent='Inserisci email e password per accedere.';}catch(e){report(e);}
+
+const loginGuardKey='umte-login-guard-v1';
+let loginGuard={failures:0,until:0,last:0},loginBusy=false,loginTimer=0;
+try{const cached=JSON.parse(sessionStorage.getItem(loginGuardKey)||'{}');if(Number.isFinite(cached.until)&&Number.isFinite(cached.failures)&&Number.isFinite(cached.last))loginGuard=cached;}catch{}
+const rememberLoginGuard=()=>{try{sessionStorage.setItem(loginGuardKey,JSON.stringify(loginGuard));}catch{}};
+function refreshLoginGuard(){
+ const button=document.getElementById('enter');if(!button||!button.isConnected)return;
+ const left=Math.max(0,Math.ceil((loginGuard.until-Date.now())/1000));
+ if(left){button.disabled=true;status.dataset.error='true';status.textContent='Troppi tentativi. Riprova tra '+left+' s.';if(!loginTimer)loginTimer=setTimeout(()=>{loginTimer=0;refreshLoginGuard();},1000);return;}
+ if(loginGuard.until){loginGuard={failures:0,until:0,last:0};rememberLoginGuard();status.dataset.error='false';status.textContent='Puoi riprovare ad accedere.';}
+ button.disabled=loginBusy;
+}
+form.onsubmit=async e=>{
+ e.preventDefault();if(loginBusy||loginGuard.until>Date.now()){refreshLoginGuard();return;}
+ const button=document.getElementById('enter');loginBusy=true;button.disabled=true;status.dataset.error='false';status.textContent='Accesso in corso…';let authenticated=false;
+ try{
+  const {error}=await cloud.auth.signInWithPassword({email:document.getElementById('email').value.trim(),password:document.getElementById('password').value});
+  if(error){
+    const now=Date.now(),rateLimited=error.status===429||error.code==='over_request_rate_limit';
+    if(now-loginGuard.last>300000)loginGuard.failures=0;
+    loginGuard.last=now;loginGuard.failures++;if(rateLimited||loginGuard.failures>=5)loginGuard.until=now+(rateLimited?120000:60000);
+    rememberLoginGuard();throw Error(rateLimited?'Troppi tentativi. Attendi prima di riprovare.':'Email o password non valide.');
+  }
+  loginGuard={failures:0,until:0,last:0};rememberLoginGuard();authenticated=true;document.getElementById('password').value='';await open();
+ }catch(e){document.getElementById('password')?.value!==undefined&&(document.getElementById('password').value='');report(e,authenticated);}finally{loginBusy=false;refreshLoginGuard();}
+};
+try{const {data}=await cloud.auth.getSession();if(data.session)await open();else{status.textContent='Inserisci email e password per accedere.';refreshLoginGuard();}}catch(e){report(e);}
 })();
