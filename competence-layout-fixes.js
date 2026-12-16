@@ -45,6 +45,68 @@ document.addEventListener('umte-render',reflectCertification);
 
 /* Compact archive: keep native data and delegated actions; only change presentation. */
 const compactOpenIds=new Set();
+
+const weeklyOpen=new Set();
+function mondayOf(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||'')))return '';
+ const date=new Date(value+'T12:00:00Z');if(!Number.isFinite(date.getTime()))return '';
+ date.setUTCDate(date.getUTCDate()-((date.getUTCDay()+6)%7));return date.toISOString().slice(0,10);
+}
+function offsetDate(value,n){const d=new Date(value+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function localIso(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+const shortDate=d=>d.split('-').reverse().join('/');
+function weekControls(section){
+ if(section.querySelector('#umteCompWeekControls'))return;
+ const from=document.getElementById('accountingFrom'),to=document.getElementById('accountingTo');
+ if(!from||!to)return;
+ const panel=document.createElement('div');panel.id='umteCompWeekControls';panel.className='umte-comp-week-controls';
+ const prev=document.createElement('button'),next=document.createElement('button'),today=document.createElement('button'),label=document.createElement('label'),picker=document.createElement('input');
+ for(const b of [prev,next,today]){b.type='button';b.className='button secondary';}
+ prev.textContent='‹';prev.setAttribute('aria-label','Settimana precedente');next.textContent='›';next.setAttribute('aria-label','Settimana successiva');today.textContent='Questa settimana';
+ picker.type='date';picker.id='umteCompWeekPicker';label.textContent='Settimana (scegli un giorno)';label.append(picker);
+ function apply(date){const start=mondayOf(date);if(!start)return;picker.value=start;const month=document.getElementById('accountingMonth');if(month)month.value='';from.value=start;to.value=offsetDate(start,6);from.dispatchEvent(new Event('change',{bubbles:true}));}
+ function move(n){apply(offsetDate(mondayOf(picker.value||from.value||localIso())||mondayOf(localIso()),n));}
+ function sync(){const start=mondayOf(from.value);picker.value=start&&to.value===offsetDate(start,6)&&from.value===start?start:'';}
+ prev.onclick=()=>move(-7);next.onclick=()=>move(7);today.onclick=()=>apply(localIso());picker.onchange=()=>apply(picker.value);
+ [from,to,document.getElementById('accountingMonth')].filter(Boolean).forEach(i=>i.addEventListener('change',sync));sync();
+ panel.append(prev,label,next,today);from.closest('.toolbar')?.after(panel);
+}
+function groupWeeks(body,rows,records,types,legacy){
+ const old=[...body.querySelectorAll('tr[data-week-header]')];
+ if(rows.length&&rows.every(row=>row.dataset.weekGroup)&&old.length)return old.length;
+ old.forEach(row=>row.remove());
+ if(!rows.length)return 0;
+ const groups=new Map();
+ for(const row of rows){
+  const r=records.get(row.dataset.compactId),week=mondayOf(r?.date);
+  if(!r||!week)return 0;
+  const person=String(r.personId||r.personName||r.id),key=JSON.stringify([week,person,r.personId?'':r.nucleus||'']);
+  if(!groups.has(key))groups.set(key,{key,week,personName:r.personName||row.cells[1].querySelector('strong')?.textContent||'Dipendente',nuclei:new Set(),rows:[],types:new Map(),done:0,days:new Set()});
+  const group=groups.get(key);group.rows.push(row);group.nuclei.add(r.nucleus||'');group.days.add(r.date);
+  if(r.imanRegistered===true)group.done++;
+  for(const [type,selected] of Object.entries(r.allowances||legacy(r)))if(selected)group.types.set(type,(group.types.get(type)||0)+1);
+ }
+ const fragment=document.createDocumentFragment(),node=(tag,text,cls)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a;};
+ const sorted=[...groups.values()].sort((a,b)=>b.week.localeCompare(a.week)||a.personName.localeCompare(b.personName,'it')||a.key.localeCompare(b.key));
+ for(const g of sorted){
+  const header=node('tr',undefined,'umte-week-header');header.dataset.weekHeader='1';
+  const cell=node('td');cell.colSpan=4;const button=node('button',undefined,'umte-week-summary');button.type='button';
+  const ident=node('span',undefined,'umte-week-person');ident.append(node('strong',g.personName),node('small',[...g.nuclei].filter(Boolean).join(' / ')+' · '+shortDate(g.week)+' – '+shortDate(offsetDate(g.week,6))));
+  const chips=node('span',undefined,'umte-comp-types');
+  for(const [k,n] of g.types)chips.append(node('span',(types[k]||k)+' × '+n,'umte-comp-type'));
+  if(!chips.children.length)chips.append(node('span','Competenze','umte-comp-type'));
+  const info=node('span',undefined,'umte-week-status'),pending=g.rows.length-g.done;
+  info.append(node('strong',pending?pending+' da inserire in iMAN':g.done+' inserite in iMAN',pending?'umte-week-pending':'umte-week-done'),node('small',g.rows.length+' registrazioni · '+g.days.size+' gg'));
+  const toggle=node('span',undefined,'umte-week-toggle');button.append(ident,chips,info,toggle);cell.append(button);header.append(cell);fragment.append(header);
+  const children=g.rows.sort((a,b)=>records.get(a.dataset.compactId).date.localeCompare(records.get(b.dataset.compactId).date));
+  function display(open){button.setAttribute('aria-expanded',String(open));toggle.textContent=open?'−': '+';if(open)weeklyOpen.add(g.key);else weeklyOpen.delete(g.key);for(const row of children)row.classList.toggle('umte-week-collapsed',!open);}
+  button.addEventListener('click',()=>display(button.getAttribute('aria-expanded')!=='true'));
+  for(const row of children){row.dataset.weekGroup=g.key;row.classList.add('umte-week-child');fragment.append(row);}
+  display(weeklyOpen.has(g.key));
+ }
+ body.append(fragment);return groups.size;
+}
+
 function compactArchive(){
  const body=document.getElementById('competenceBody'),section=document.getElementById('competencies');
  if(!body||!section)return;
@@ -115,11 +177,13 @@ function compactArchive(){
  headers[1].textContent='Dipendente / nucleo';headers[3].textContent='Competenze';headers[7].textContent='iMAN';
  for(const i of [2,4,5,6,8])headers[i].classList.add('umte-comp-hidden');
  for(const row of visible)for(const i of [2,4,5,6,8])row.cells[i].classList.add('umte-comp-hidden');
- const empty=body.querySelector('td[colspan]');if(empty)empty.colSpan=4;
+ const empty=body.querySelector('tr:not([data-week-header]) td[colspan]');if(empty)empty.colSpan=4;
+ weekControls(section);
+ const groups=groupWeeks(body,visible,records,types,legacy);
  let count=section.querySelector('#umteCompCount');
  if(!count){count=node('div',undefined,'umte-comp-count');count.id='umteCompCount';count.setAttribute('role','status');table.closest('.table-panel')?.before(count);}
  const done=visible.filter(row=>records.get(row.dataset.compactId)?.imanRegistered===true).length;
- const summary=visible.length+' registrazioni visualizzate · '+(visible.length-done)+' da inserire in iMAN · '+done+' inserite';
+ const summary=groups+' riepiloghi settimanali · '+visible.length+' registrazioni · '+(visible.length-done)+' da inserire in iMAN · '+done+' inserite';
  if(count.textContent!==summary)count.textContent=summary;
  const notice=section.querySelector(':scope > .notice');
  if(notice&&!notice.closest('details')){const fold=node('details',undefined,'umte-comp-rule');fold.append(node('summary','Regola settimanale'));notice.before(fold);fold.append(notice);}
@@ -164,6 +228,34 @@ const compactStyle=document.createElement('style');compactStyle.textContent=`
 #competencies .umte-competence-compact tbody td[colspan]{grid-row:auto;text-align:left}
 #competencies .umte-competence-compact tbody td:nth-child(8){border-top:1px solid #e6edf0!important;padding-top:8px!important}
 #competencies .umte-comp-block dl{grid-template-columns:1fr}
+}`;
+compactStyle.textContent+=`
+#competencies .umte-comp-week-controls{display:flex;align-items:end;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+#competencies .umte-comp-week-controls label{display:grid;gap:3px;font-size:.78rem;color:#526c79}
+#competencies .umte-comp-week-controls input{min-width:0;max-width:100%;height:42px}
+#competencies .umte-comp-week-controls button{min-height:42px}
+#competencies .umte-competence-compact tbody tr.umte-week-collapsed{display:none!important}
+#competencies .umte-competence-compact tbody tr.umte-week-header td{padding:0!important;width:auto!important;white-space:normal!important;background:#f0f6f8}
+#competencies .umte-week-summary{display:grid;grid-template-columns:minmax(170px,1.3fr) minmax(180px,2fr) minmax(115px,1fr) 24px;align-items:center;gap:12px;width:100%;border:0;background:transparent;text-align:left;padding:13px 10px;color:#183849;cursor:pointer}
+#competencies .umte-week-person,#competencies .umte-week-status{display:grid;gap:4px;min-width:0}
+#competencies .umte-week-person small,#competencies .umte-week-status small{font-size:.76rem;color:#607987;white-space:normal}
+#competencies .umte-week-pending{color:#94630f;font-size:.8rem}
+#competencies .umte-week-done{color:#176b46;font-size:.8rem}
+#competencies .umte-week-toggle{font-weight:800;font-size:1.3rem;text-align:center}
+#competencies .umte-week-child td{background:#fff}
+#competencies .umte-week-child td:nth-child(2){font-size:.8rem}
+@media(max-width:820px){
+#competencies .umte-comp-week-controls{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:end}
+#competencies .umte-comp-week-controls label{min-width:0}
+#competencies .umte-comp-week-controls button:last-child{grid-column:1/-1}
+#competencies .umte-competence-compact tbody tr.umte-week-header{display:block!important;padding:0!important;background:#edf5f7}
+#competencies .umte-competence-compact tbody tr.umte-week-header td{display:block!important;padding:0!important;width:100%!important}
+#competencies .umte-week-summary{grid-template-columns:minmax(0,1fr) 24px;gap:9px;padding:12px}
+#competencies .umte-week-person{grid-column:1;grid-row:1}
+#competencies .umte-week-summary>.umte-comp-types{grid-column:1/-1;grid-row:2}
+#competencies .umte-week-status{grid-column:1/-1;grid-row:3}
+#competencies .umte-week-toggle{grid-column:2;grid-row:1}
+#competencies .umte-competence-compact tbody tr.umte-week-child:not(.umte-week-collapsed){margin-left:10px;border-left:3px solid #a6c4d2}
 }`;
 document.head.append(compactStyle);
 const compactBody=document.getElementById('competenceBody');
