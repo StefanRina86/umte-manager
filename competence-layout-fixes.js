@@ -32,7 +32,7 @@ function reflectCertification(){
   if(!key)continue;
   const record=records.get(String(key)),badge=row.querySelector('td:nth-child(6) .status');
   if(!record||!badge)continue;
-  const label=record.status==='approved'?'Certificata':record.status==='imported'?'Storico importato':'Da sincronizzare';
+  const label=record.status==='approved'?'Certificata':record.status==='imported'?'Storico importato':record.status==='recorded'?'Registrata':'Da sincronizzare';
   if(badge.textContent!==label)badge.textContent=label;
   const updated=row.querySelector('td:nth-child(6) .cell-meta');
   if(updated&&record.status==='approved'&&record.approvedBy){const info='Certificata da '+record.approvedBy;if(!updated.textContent.includes(info))updated.textContent=info;}
@@ -115,7 +115,7 @@ function compactArchive(){
  if(!headers||headers.length!==9)return;
  const records=new Map((window.UMTELeave?.state?.competencies||[]).map(r=>[String(r.id),r]));
  const node=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=String(value);if(cls)n.className=cls;return n;};
- const statusText=r=>({approved:'Certificata',imported:'Storico importato',rejected:'Respinta',pending:'Da sincronizzare'}[r.status]||'Stato non indicato');
+ const statusText=r=>({approved:'Certificata',imported:'Storico importato',rejected:'Respinta',pending:'Da sincronizzare',recorded:'Registrata'}[r.status]||'Stato non indicato');
  const fields={
   travel:[['travelDetails','Dettaglio trasferta']],
   night:[['nightHours','Ore notturne']],
