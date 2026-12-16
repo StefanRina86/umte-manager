@@ -93,6 +93,12 @@ const trainingCatalog = [{"id":"CAT-ba06a4a378c3fcf0","title":"\"Aggiornamento p
 const sid=x=>String(x||'');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const teamMembers=(data,user)=>{const own=(data.peopleRecords||[]).find(p=>sid(p.id)===sid(user.person_id));if(!own||!own.nucleus)return new Set([sid(user.person_id)]);return new Set((data.peopleRecords||[]).filter(p=>p.active!==false&&p.nucleus===own.nucleus&&(user.role==='chief'||String(p.team||'')===String(own.team||''))).map(p=>sid(p.id)).concat([sid(user.person_id)]));};
+const reportMembers=(data,user)=>{
+ const home=(data.peopleRecords||[]).find(p=>sid(p.id)===sid(user.person_id)&&p.active!==false);
+ return new Set((data.peopleRecords||[]).filter(p=>p.active!==false&&home?.nucleus&&p.nucleus===home.nucleus).map(p=>sid(p.id)));
+};
+const canEditContacts=(data,user,p)=>p?.active!==false&&(managerRoles.includes(user.role)||sid(p.id)===sid(user.person_id)||user.role==='chief'&&reportMembers(data,user).has(sid(p.id)));
+const contactFields=['phone','email','contactsSeedVersion','contactsEditedAt','updatedAt','updatedBy'];
 const teamCode=value=>String(value||'').replace(/^Squadra\s*/i,'').trim();
 const chiefHome=(data,user)=>{const person=(data.peopleRecords||[]).find(p=>sid(p.id)===sid(user.person_id)&&p.active!==false);if(!person?.nucleus||!teamCode(person.team))throw Error('Capo Tecnico senza squadra attiva');return person;};
 const chiefOwn=(activity,person)=>activity?.nucleus===person.nucleus;
@@ -134,9 +140,10 @@ export function visibleState(data,user){
   d.medicalAppointments=(d.medicalAppointments||[]).filter(a=>sid(a.personId)===sid(user.person_id));
   d.activities=role==='chief'?(d.activities||[]):(d.activities||[]).filter(a=>ownActivityIds.has(sid(a.id)));
   d.activityDiary=(d.activityDiary||[]).filter(r=>ownActivityIds.has(sid(r.activityId))||sid(r.createdByUserId)===sid(user.user_id));
-  d.competencies=role==='chief'?(d.competencies||[]):(d.competencies||[]).filter(r=>memberIds.has(sid(r.personId)));
+  d.competencies=role==='chief'?(d.competencies||[]):(d.competencies||[]).filter(r=>memberIds.has(sid(r.personId))||role==='preposto'&&r.reportScopedAuthor===user.user_id);
+  if(role==='preposto')d.reportPeople=(data.peopleRecords||[]).filter(p=>reportMembers(data,user).has(sid(p.id))).map(({id,name,surname,displayName,nucleus,team,qualification,active})=>({id,name,surname,displayName,nucleus,team,qualification,active}));
   d.variations=role==='chief'?(d.variations||[]):(d.variations||[]).filter(r=>memberIds.has(sid(r.personId)));
-  d.peopleRecords=(d.peopleRecords||[]).filter(p=>role==='chief'||memberIds.has(sid(p.id))).map(p=>{const {id,name,surname,displayName,nucleus,team,qualification,rotation,active,validities,skills}=p;return{id,name,surname,displayName,nucleus,team,qualification,rotation,active,...(role==='chief'&&memberIds.has(sid(p.id))?{validities,skills}:{})};});
+  d.peopleRecords=(d.peopleRecords||[]).filter(p=>role==='chief'||memberIds.has(sid(p.id))).map(p=>{const {id,name,surname,displayName,nucleus,team,qualification,rotation,active,validities,skills}=p;return{id,name,surname,displayName,nucleus,team,qualification,rotation,active,...(role==='chief'&&memberIds.has(sid(p.id))?{validities,skills}:{}),...(canEditContacts(data,user,p)?Object.fromEntries(contactFields.filter(f=>Object.hasOwn(p,f)).map(f=>[f,p[f]])):{})};});
   d.trainingEvents=(d.trainingEvents||[]).filter(e=>(e.personIds||[]).some(id=>sid(id)===sid(user.person_id))).map(e=>({...e,personIds:[user.person_id]}));d.trainingCompletions=[];d.courseCatalogOverrides=[];d.safetyRecords=[];d.auditLog=[];d.presenceImportHistory=[];
   d.shiftRules=[];d.theoreticalRules=[];d.rotationJumps=[];d.manualLocations=planningSites(d.manualLocations,nucleus);
   d.energyMaintenanceHistory=[];
@@ -145,7 +152,7 @@ export function visibleState(data,user){
   d.odlCatalog=nucleus?(d.odlCatalog||[]).filter(order=>order?.nucleus===nucleus&&order.active!==false)
     .map(({number,type,strategy,technicalLocation,location,title,due,hours})=>({number,type,strategy,technicalLocation,location,title,due,hours})):[];
  }
- if(scoped){const out={};for(const key of ["activities","activityDiary","activityPublications","auditLog","competencies","courseCatalogOverrides","energyMaintenanceHistory","leaveCampaigns","leaveRequests","locationCatalog","manualLocations","medicalAppointments","odlCatalog","opcExerciseBaseline","operationalRequests","peopleRecords","presenceImportHistory","presenceImportVersion","rotationJumps","ruleConfig","safetyRecords","shiftRules","theoreticalRules","trainingCompletions","trainingEvents","variations"])if(Object.prototype.hasOwnProperty.call(d,key))out[key]=d[key];return out;}
+ if(scoped){const out={};for(const key of ["activities","activityDiary","activityPublications","auditLog","competencies","courseCatalogOverrides","energyMaintenanceHistory","leaveCampaigns","leaveRequests","locationCatalog","manualLocations","medicalAppointments","odlCatalog","opcExerciseBaseline","operationalRequests","peopleRecords","reportPeople","presenceImportHistory","presenceImportVersion","rotationJumps","ruleConfig","safetyRecords","shiftRules","theoreticalRules","trainingCompletions","trainingEvents","variations"])if(Object.prototype.hasOwnProperty.call(d,key))out[key]=d[key];return out;}
  return d;
 }
 export function visibleBaseline(baseline,data,user){
@@ -243,6 +250,21 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
  next[key]=value;continue;
  }
  if(key==='peopleRecords'&&!perms.includes('adminManage')&&perms.includes('schedulePeopleEvents')){next[key]=mergeRows(data[key]||[],data[key]||[],value,(r,old)=>{if(!old)throw Error('Nuovo personale non autorizzato');const a={...r},b={...old};for(const f of ['phone','email','contactsSeedVersion','contactsEditedAt','updatedAt','updatedBy']){delete a[f];delete b[f];}if(!same(a,b))throw Error('Solo contatti modificabili');});continue;}
+ if(key==='peopleRecords'&&['chief','preposto','viewer'].includes(user.role)){
+  const visible=visibleState(data,user).peopleRecords||[],before=new Map(visible.map(p=>[sid(p.id),p]));
+  if(value.length!==visible.length||value.some(p=>!before.has(sid(p.id))))throw Error('Modifica anagrafica non autorizzata');
+  const originals=new Map((next.peopleRecords||[]).map(p=>[sid(p.id),p]));
+  for(const p of value){
+   const old=before.get(sid(p.id)),original=originals.get(sid(p.id));
+   if(same(p,old))continue;
+   const a={...p},b={...old};for(const f of contactFields){delete a[f];delete b[f];}
+   if(!same(a,b)||!canEditContacts(data,user,original))throw Error('Solo i recapiti autorizzati sono modificabili');
+   const phone=String(p.phone||'').trim(),email=String(p.email||'').trim();
+   if(phone.length>40||email.length>254||phone&&!/^[+0-9() .\/-]+$/.test(phone)||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Recapiti non validi');
+   Object.assign(original,{phone,email,contactsEditedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),updatedBy:user.name||user.email});
+  }
+  continue;
+ }
  if(!allowed[key]||!perms.includes(allowed[key])&&!(key==='activities'&&user.role==='preposto'))throw Error('Operazione non autorizzata: '+key);
  if(user.role==='chief'&&key==='variations'){
   const ids=teamMembers(data,user),original=data.variations||[];
@@ -320,17 +342,41 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
  if(!old){r.createdByUserId=user.user_id;r.createdBy=user.email||user.name;}
  if(old&&!old.createdByUserId)r.createdByUserId=user.user_id;if(old&&String(old.activityId)!==String(r.activityId))throw Error('Attività non modificabile');for(const f of ['signedFile','internalSignature','signatureStatus'])if(!same(r[f],old?.[f])&&!(f==='signatureStatus'&&!old&&r[f]==='external')&&r[f]!=null)throw Error('Firma non modificabile');const a=data.activities.find(a=>String(a.id)===String(r.activityId));const planned=(a.people||[]).map(String),actual=(Array.isArray(r.actualPeopleIds)?r.actualPeopleIds:planned).map(String);
  if(!actual.length||actual.length>80||new Set(actual).size!==actual.length)throw Error('Squadra effettiva non valida');
+ if(user.role==='preposto'&&actual.some(pid=>!reportMembers(data,user).has(pid)&&!planned.includes(pid)&&!(old?.actualPeopleIds||[]).map(sid).includes(pid)))throw Error('Partecipante fuori dal nucleo o dalla squadra assegnata');
  if(actual.some(pid=>!(data.peopleRecords||[]).some(p=>String(p.id)===pid&&p.active!==false)))throw Error('Dipendente non presente in anagrafica attiva');
  if((planned.length!==actual.length||planned.some(pid=>!actual.includes(pid)))&&!String(r.crewChangeReason||'').trim())throw Error('Motivo variazione squadra obbligatorio');
  if((r.teamCompetences||[]).some(c=>!actual.includes(String(c.personId))))throw Error('Competenze riferite a personale non presente');});continue;}
- if(key==='competencies'){next[key]=mergeRows(data[key]||[],visible[key]||[],value,(r,old)=>{protectApproval(r,old);if(String(r.personId)===String(user.person_id))return;const contributions=Object.keys(r.diaryContributions||{}).filter(id=>!same(r.diaryContributions[id],old?.diaryContributions?.[id]));if(!contributions.length||contributions.some(id=>!(patch.activityDiary||data.activityDiary||[]).some(e=>String(e.id)===id&&own.has(String(e.activityId)))))throw Error('Competenze non assegnate');});continue;}
+ if(key==='competencies'){
+ const ownIds=teamMembers(data,user);
+ if(user.role==='preposto'){
+  const reports=patch.activityDiary||data.activityDiary||[],original=data.competencies||[];
+  const validReport=(id,pid,date)=>reports.some(e=>sid(e.id)===sid(id)&&e.date===date&&own.has(sid(e.activityId))&&(sid(e.createdByUserId)===sid(user.user_id)||!(data.activityDiary||[]).some(old=>sid(old.id)===sid(e.id)))&&(e.actualPeopleIds||[]).map(sid).includes(pid));
+  for(const r of value){
+   const old=original.find(x=>sid(x.id)===sid(r.id)),pid=sid(r.personId);
+   if(ownIds.has(pid)&&!r.reportScopedAuthor&&!old?.reportScopedAuthor)continue;
+   if(old&&same(old,r))continue;
+   if(old&&old.reportScopedAuthor!==user.user_id||old&&sid(old.personId)!==pid||old&&old.date!==r.date||r.manualContribution||r.manualOverride||!reportMembers(data,user).has(pid))throw Error('Competenza esterna non autorizzata');
+   const entries=Object.keys(r.diaryContributions||{});
+   if(!entries.length||entries.some(id=>!validReport(id,pid,r.date)))throw Error('Competenza esterna senza rapportino autorizzato');
+   r.reportScopedAuthor=user.user_id;
+  }
+ }
+ const removedScoped=new Set();
+ if(user.role==='preposto'&&Array.isArray(patch.activityDiary)){
+  const submitted=new Set(value.map(r=>sid(r.id)));
+  for(const old of visible[key]||[])if(old.reportScopedAuthor===user.user_id&&!submitted.has(sid(old.id))){
+   const ids=Object.keys(old.diaryContributions||{});
+   if(ids.length&&ids.every(id=>patch.activityDiary.some(e=>sid(e.id)===sid(id)&&sid((data.activityDiary||[]).find(x=>sid(x.id)===sid(id))?.createdByUserId)===sid(user.user_id)&&(e.date!==old.date||!(e.actualPeopleIds||[]).map(sid).includes(sid(old.personId))))))removedScoped.add(sid(old.id));
+  }
+ }
+ next[key]=mergeRows((data[key]||[]).filter(r=>!removedScoped.has(sid(r.id))),(visible[key]||[]).filter(r=>!removedScoped.has(sid(r.id))),value,(r,old)=>{protectApproval(r,old);if(String(r.personId)===String(user.person_id))return;const contributions=Object.keys(r.diaryContributions||{}).filter(id=>!same(r.diaryContributions[id],old?.diaryContributions?.[id]));if(!contributions.length||contributions.some(id=>!(patch.activityDiary||data.activityDiary||[]).some(e=>String(e.id)===id&&own.has(String(e.activityId)))))throw Error('Competenze non assegnate');});continue;}
  if(key==='activities'){next[key]=mergeRows(data[key]||[],visible.activities||[],value,(r,old)=>{
    if(!old&&user.role==='preposto'){
     const home=(data.peopleRecords||[]).find(x=>sid(x.id)===sid(user.person_id));
     if(!home||r.unplanned!==true||r.source!=='TE-D non programmato'||r.nucleus!==home.nucleus||
        !/^UNPL-/.test(String(r.id))||!Array.isArray(r.people)||!r.people.includes(sid(user.person_id))||
        !/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))||!String(r.title||'').trim()||!String(r.location||'').trim()||
-       (r.people||[]).some(pid=>!teamMembers(data,user).has(sid(pid))))throw Error('Attività non programmata non autorizzata');
+       (r.people||[]).some(pid=>!reportMembers(data,user).has(sid(pid))))throw Error('Attività non programmata non autorizzata');
     return;
    }
    if(!old||!own.has(String(r.id)))throw Error('Attività non assegnata');
