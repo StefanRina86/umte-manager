@@ -12,7 +12,7 @@ const editable=role==='chief'||role==='preposto'?nucleusList.filter(n=>n===me?.n
 const heading=document.querySelector('#reports .page-heading');
 if(!heading)return;
 const trigger=document.createElement('button');trigger.type='button';trigger.className='button secondary';trigger.textContent='Nuovo TE-D senza attività';
-const dialog=document.createElement('dialog');dialog.style.cssText='max-width:min(640px,94vw);width:100%;border:1px solid #b4cbd6;border-radius:12px;padding:22px';
+const dialog=document.createElement('dialog');dialog.id='unplannedDiaryDialog';dialog.style.cssText='max-width:min(640px,94vw);width:100%;border:1px solid #b4cbd6;border-radius:12px;padding:22px';
 const form=document.createElement('form');form.method='dialog';form.style.cssText='display:grid;gap:12px';
 const item=(txt,field)=>{const l=document.createElement('label');l.style.cssText='display:grid;gap:5px;font-weight:650';l.textContent=txt;field.style.width='100%';field.style.minHeight='38px';l.append(field);return l};
 const title=document.createElement('h3');title.textContent='TE-D per attività non programmata';
@@ -28,7 +28,7 @@ const search=document.createElement('input');search.type='search';search.placeho
 const status=document.createElement('p');status.setAttribute('role','status');status.style.color='#8d392b';
 const submit=document.createElement('button');submit.type='submit';submit.className='button primary';submit.textContent='Crea e apri TE-D';
 const cancel=document.createElement('button');cancel.type='button';cancel.className='button secondary';cancel.textContent='Annulla';cancel.onclick=()=>dialog.close();
-form.append(title,help,item('Data intervento',date),item('Nucleo',nucleus),item('Descrizione attività',name),item('Località',location),item('Inizio',start),item('Fine',end),item('Cerca partecipante',search),people,status,submit,cancel);
+const actions=document.createElement('div');actions.className='umte-quick-actions';actions.append(submit,cancel);form.append(title,help,item('Data intervento',date),item('Nucleo',nucleus),item('Descrizione attività',name),item('Località',location),item('Inizio',start),item('Fine',end),item('Cerca partecipante',search),people,status,actions);
 dialog.append(form);heading.append(trigger);document.body.append(dialog);
 function refresh(reset=false){
  if(reset)selectedIds=new Set(me&&me.nucleus===nucleus.value?[String(me.id)]:[]);
