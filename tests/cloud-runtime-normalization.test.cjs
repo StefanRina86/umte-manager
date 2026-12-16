@@ -5,8 +5,9 @@ const path=require('node:path');
 const vm=require('node:vm');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function environment(role='preposto',{stale=false}={}){
- class Storage{constructor(){this.data=new Map();}setItem(k,v){this.data.set(k,v);}getItem(k){return this.data.get(k)||null;}}
+ class Storage{constructor(){this.data=new Map();}setItem(k,v){this.data.set(k,v);}getItem(k){return this.data.get(k)||null;}removeItem(k){this.data.delete(k);}}
  const localStorage=new Storage(),elements=new Map(),fetches=[];
+ localStorage.setItem('umte-manager-v01','old-private-cache');localStorage.setItem('umte-manager-auth','test-auth');
  const element=()=>({dataset:{},children:[],append(child){this.children.push(child);},remove(){},set textContent(v){this.text=v;this.children=[];},get textContent(){return this.text||'';}});
  const body=element(),document={body,createElement:element,getElementById:id=>elements.get(id)||null,addEventListener(){}};
  const originalAppend=body.append.bind(body);
@@ -52,4 +53,15 @@ test('queued overlapping change is preserved for recovery when server enriched s
 test('stale server refresh does not overwrite local edits',async()=>{
  const {localStorage,body,fetches}=environment('preposto',{stale:true});
  localStorage.setItem('umte-manager-v01',report('da preservare'));await flush();assert.equal(fetches.length,1);assert.equal(body.dataset.sharedSaveFailed,'1');assert.match(localStorage.getItem('umte-manager-v01'),/da preservare/);
+});
+
+test('the operational archive stays in memory while the existing auth session remains available',async()=>{
+ const {localStorage,fetches}=environment();
+ assert.equal(localStorage.data.has('umte-manager-v01'),false);
+ assert.equal(localStorage.getItem('umte-manager-auth'),'test-auth');
+ localStorage.setItem('umte-manager-v01',report('temporary'));await flush();
+ assert.equal(fetches.length,1);assert.equal(localStorage.data.has('umte-manager-v01'),false);
+ assert.match(localStorage.getItem('umte-manager-v01'),/temporary/);
+ localStorage.removeItem('umte-manager-v01');assert.equal(localStorage.getItem('umte-manager-v01'),null);
+ assert.equal(localStorage.getItem('umte-manager-auth'),'test-auth');
 });
