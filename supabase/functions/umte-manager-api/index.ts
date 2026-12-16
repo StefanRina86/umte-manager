@@ -128,7 +128,7 @@ export function visibleState(data,user){
  const d=structuredClone(data),role=user.role,scoped=!['owner','specialist','administrative'].includes(role);
  if(role!=='owner')delete d.medicalDeadlines;
  if(!(permissions[role]||[]).includes('schedulePeopleEvents'))d.medicalAppointments=(d.medicalAppointments||[]).map(({id,personId,date,start,end,visibilityFrom})=>({id,personId,date,start,end,visibilityFrom}));
- if(role!=='owner')delete d.maintenanceHistory;
+ if(role!=='owner'){delete d.maintenanceHistory;delete d.cancelledReports;}
  if(role!=='owner')d.operationalRequests=(d.operationalRequests||[]).filter(r=>r.createdByUserId===user.user_id);
  if(scoped){
   const memberIds=teamMembers(data,user),ownActivityIds=assigned(data,user);
@@ -444,7 +444,11 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
  if(patch.activityDiary){
   const previousIds=new Map((data.activityDiary||[]).map(x=>[sid(x.id),x]));
   for(const r of next.activityDiary||[]){const old=previousIds.get(sid(r.id));
-   if(!old){r.createdByUserId=user.user_id;r.createdBy=user.email||user.name;}
+   if(!old){
+    const sameReport=x=>sid(x.activityId)===sid(r.activityId)&&sid(x.createdByUserId)===sid(user.user_id)&&['date','actualStart','actualEnd','from','to','done','remaining','anomalies','completed','workPlan','trafficCondition'].every(field=>String(x[field]??'').trim()===String(r[field]??'').trim())&&same((x.actualPeopleIds||[]).map(sid).sort(),(r.actualPeopleIds||[]).map(sid).sort())&&same(x.teamCompetences||[],r.teamCompetences||[])&&same(x.materialsUsed||[],r.materialsUsed||[])&&same(x.materialsRemoved||[],r.materialsRemoved||[]);
+    if((data.activityDiary||[]).some(sameReport))throw Error('Rapportino identico già registrato. Aprilo dallo storico per modificarlo.');
+    r.createdByUserId=user.user_id;r.createdBy=user.email||user.name;
+   }
    else if(old.createdByUserId){r.createdByUserId=old.createdByUserId;r.createdBy=old.createdBy;}
    if(old&&same(old,r))continue;
    // Archivio A15/VRVT: le versioni precedenti provengono solo dal database e non dal client.
@@ -468,6 +472,32 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
  return next;}
 
 
+
+
+function rebuildCancelledCompetence(record){const merged=[record.manualContribution,...Object.values(record.diaryContributions||{})].filter(Boolean),contributions=record.manualOverride?[record.manualOverride]:merged;if(!contributions.length)return false;const allowances=Object.fromEntries(['travel','line','night','tunnel','standby','call','overtime','superior'].map(key=>[key,contributions.some(item=>item.allowances?.[key])]));const lastValue=key=>{for(let index=contributions.length-1;index>=0;index--){const value=contributions[index]?.[key];if(value!==''&&value!==undefined&&value!==null)return value;}return'';},notes=[...new Set(contributions.map(item=>item.notes).filter(Boolean))];record.allowances=allowances;record.nightHours=Math.max(0,...contributions.map(item=>+item.nightHours||0));record.standbyType=lastValue('standbyType')||'work';record.callDutyType=lastValue('callDutyType');record.callPhonogram=lastValue('callPhonogram');record.callTime=lastValue('callTime');record.callStart=lastValue('callStart');record.callEnd=lastValue('callEnd');record.callVehicle=lastValue('callVehicle');record.callReason=lastValue('callReason');record.callLocation=lastValue('callLocation');record.callKmDue=contributions.some(item=>item.callKmDue);record.callKm=Math.max(0,...contributions.map(item=>+item.callKm||0));record.overtimeStart=lastValue('overtimeStart');record.overtimeEnd=lastValue('overtimeEnd');record.overtimeReason=lastValue('overtimeReason');record.superiorDetails=[...new Set(contributions.map(item=>item.superiorDetails).filter(Boolean))].join(' · ');record.travelDetails=lastValue('travelDetails');record.notes=[...notes,...(record.travelDetails?['Trasferta: '+record.travelDetails]:[])].join(' · ');record.source=record.manualOverride?'Correzione manuale':record.manualContribution&&Object.keys(record.diaryContributions||{}).length?'Manuale + rapportino':record.manualContribution?'Manuale':'Rapportino';record.diaryEntryIds=Object.keys(record.diaryContributions||{});return true;}
+export function cancelDiaryReport(data,user,id){
+ const next=structuredClone(data),report=(next.activityDiary||[]).find(r=>sid(r.id)===sid(id));
+ if(!report)throw Error('Rapportino non trovato o già annullato');
+ if(!(permissions[user.role]||[]).includes('diaryEdit')||!managerRoles.includes(user.role)&&sid(report.createdByUserId)!==sid(user.user_id)&&!(report.createdByUserId==null&&report.createdBy===user.email))throw Error('Puoi annullare solo i tuoi rapportini');
+ const activity=(next.activities||[]).find(a=>sid(a.id)===sid(report.activityId));
+ if(!activity||activity.sourceCourseEventId||report.trainingAttendance||report.signedFile||report.internalSignature||report.signatureStatus&&report.signatureStatus!=='external'||
+ (report.materialsUsed||[]).length||(report.materialsRemoved||[]).length||(report.materialDocSnapshots||[]).length||
+ (next.activities||[]).some(a=>(a.linkedAnomalyIds||[]).map(sid).includes(sid(id))))throw Error('Rapportino collegato a documenti, formazione o anomalie: contatta il responsabile');
+ const linked=(next.competencies||[]).filter(c=>Object.hasOwn(c.diaryContributions||{},id)||(c.diaryEntryIds||[]).map(sid).includes(sid(id)));
+ for(const c of linked){
+  if(c.imanRegistered||c.approvedAt||c.approvedBy||c.rejectedAt||c.rejectedBy||['approved','imported','rejected'].includes(c.status)||c.manualOverride||!Object.hasOwn(c.diaryContributions||{},id)||(!c.manualContribution&&c.source&&c.source!=='Rapportino'))throw Error('Competenze certificate o rettificate: contatta il responsabile');
+ }
+ for(const c of linked){
+  delete c.diaryContributions[id];
+  if(!rebuildCancelledCompetence(c))next.competencies=next.competencies.filter(x=>x!==c);
+  else{c.updatedAt=new Date().toISOString();c.updatedBy=user.name||user.email;}
+ }
+ next.activityDiary=next.activityDiary.filter(r=>sid(r.id)!==sid(id));
+ if(activity.status==='done'&&!next.activityDiary.some(r=>sid(r.activityId)===sid(activity.id)&&r.completed))activity.status='ready';
+ (next.cancelledReports||=[]).push({id:report.id,report,cancelledAt:new Date().toISOString(),cancelledBy:user.user_id});
+ (next.auditLog||=[]).push({id:'CANCEL-'+crypto.randomUUID(),at:new Date().toISOString(),by:user.name||user.email,entity:'Rapportino TE-D',action:'Annullamento',detail:report.id});
+ return next;
+}
 
 const expectedOrigin=Deno.env.get('UMTE_ALLOWED_ORIGIN')||'';
 const adminKey = (() => { try { return JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''; } catch { return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''; } })();
@@ -561,6 +591,13 @@ Deno.serve(async request=>{
  if(body.action==='state'){
  const baseline=visibleBaseline(row.baseline,row.data,user),data=visibleState(row.data,user);
  return json({revision:row.revision,data,baseline,capabilities:{energyMaintenance:true,teamScoped:true,reportAuthorEdit:true},user:{id:user.user_id,name:user.name,role:user.role,personId:user.person_id,provider:'supabase',permissions:permissions[user.role]||[]}});
+ }
+ if(body.action==='cancelDiary'){
+  if(body.revision!==row.revision)return json({error:'Archivio aggiornato da un altro utente. Ricarica e riprova.'},409);
+  let next;try{next=cancelDiaryReport(row.data,user,String(body.reportId||''));}catch(e){return json({error:e.message},403);}
+  const result=await service.rpc('umte_manager_save',{p_revision:row.revision,p_data:next,p_user:id,p_keys:['activityDiary','competencies','activities','cancelledReports','auditLog']});
+  if(result.error)return json({error:'Annullamento non riuscito: ricarica e riprova.'},409);
+  return json({ok:true,revision:result.data});
  }
  if(body.action==='save'){
  if(body.revision!==row.revision)return json({error:'Archivio modificato da un altro utente. Scarica le modifiche e ricarica.'},409);
