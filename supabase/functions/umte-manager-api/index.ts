@@ -440,7 +440,17 @@ Deno.serve(async request=>{
  if(error||!identity.user)return json({error:'Sessione non valida'},401);
  const authenticated=identity.user,id=authenticated.id;
  let user=fail(await service.from('umte_manager_members').select('*').eq('user_id',id).maybeSingle());
- if(!user){const removed=fail(await service.from('umte_manager_removed_members').select('user_id').eq('user_id',id).maybeSingle());if(removed)return json({error:'Accesso a UMTE Manager rimosso dal responsabile. Richiedi un nuovo invito.'},403);fail(await service.from('umte_manager_members').upsert({user_id:id,email:authenticated.email||'',name:String(authenticated.user_metadata?.full_name||authenticated.email||''),role:'pending',enabled:false},{onConflict:'user_id',ignoreDuplicates:true}));user=fail(await service.from('umte_manager_members').select('*').eq('user_id',id).single());}
+ if(!user){
+  const removed=fail(await service.from('umte_manager_removed_members').select('user_id').eq('user_id',id).maybeSingle());
+  if(removed)return json({error:'Accesso a UMTE Manager rimosso dal responsabile. Richiedi un nuovo invito.'},403);
+  const email=String(authenticated.email||'').trim().toLowerCase();
+  if(!email||!authenticated.email_confirmed_at)return json({error:'Accesso non autorizzato. Richiedi un invito al responsabile.'},403);
+  const entries=fail(await service.from('umte_allowed_users').select('email,full_name').eq('email',email).eq('active',true).limit(2));
+  if(!Array.isArray(entries)||entries.length!==1)return json({error:'Accesso non autorizzato. Richiedi un invito al responsabile.'},403);
+  // A verified, previously listed colleague can ask for approval, but never self-enable.
+  fail(await service.from('umte_manager_members').upsert({user_id:id,email,name:String(entries[0].full_name||email).slice(0,120),role:'pending',enabled:false},{onConflict:'user_id',ignoreDuplicates:true}));
+  user=fail(await service.from('umte_manager_members').select('*').eq('user_id',id).single());
+ }
  if(!user.enabled)return json({error:'Accesso in attesa: il responsabile deve associare CID e profilo.',pending:true},403);
  const raw=await request.text();if(raw.length>14_000_000)return json({error:'Richiesta troppo grande'},413);
  let body;try{body=JSON.parse(raw);}catch{return json({error:'Dati non validi'},400);}
