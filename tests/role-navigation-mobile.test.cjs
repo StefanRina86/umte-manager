@@ -55,9 +55,11 @@ for(const [role,perms] of Object.entries(roles))for(const width of [390,1440]){
     if(perms.includes('schedulePeopleEvents')){
      await courses.click();
      assert.equal(await page.evaluate(()=>document.body.dataset.currentView),'personnelEvents');
-     assert.equal(await page.locator('[data-mobile-go="altro"]').getAttribute('aria-current'),'page');
+     // The complete menu now lives in the header; the bottom 'Altro' shortcut is intentionally hidden.
+     assert.equal(await page.locator('[data-mobile-go="altro"]').isVisible(),false);
      await sheet.waitFor({state:'detached'});
-     await page.locator('[data-mobile-go="altro"]').click();
+     await page.getByRole('button',{name:'Apri menu delle funzioni'}).click();
+     assert.equal(await sheet.getByRole('button',{name:'Corsi e visite'}).getAttribute('aria-current'),'page');
     }
     await sheet.getByRole('button',{name:'Segnalazioni e richieste'}).click();
    }else{
