@@ -111,6 +111,12 @@ const planningSites=(items,nucleus)=>nucleus?(items||[]).filter(site=>site?.nucl
 const imanFields=['imanRegistered','imanUpdatedAt','imanUpdatedBy'];
 const withoutIman=row=>Object.fromEntries(Object.entries(row||{}).filter(([field])=>!imanFields.includes(field)));
 export const permissions={owner:['requestsManage','variation','competenceCreate','approve','archive','safetyManage','schedulePeopleEvents','activityEdit','activityPublish','activityApprove','diaryEdit','adminManage','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports'],specialist:['variation','competenceCreate','approve','archive','safetyManage','schedulePeopleEvents','activityEdit','activityPublish','activityApprove','diaryEdit','adminManage','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports'],administrative:['variation','competenceCreate','archive','safetyManage','schedulePeopleEvents','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports','diaryEdit'],chief:['variation','competenceCreate','activityEdit','activityPublish','diaryEdit','viewDashboard','viewShifts','viewCompetencies','viewPeople','viewActivities','viewReports'],preposto:['competenceCreate','diaryEdit','viewShifts','viewActivities','viewReports'],viewer:['viewShifts','viewActivities']};
+export function activeUmteMember(user,state){
+ if(!user?.enabled||!Object.prototype.hasOwnProperty.call(permissions,user.role))return false;
+ if(user.role==='owner')return true;
+ if(user.person_id==null||String(user.person_id).trim()==='')return false;
+ return (state?.peopleRecords||[]).some(p=>String(p.id)===String(user.person_id)&&p.active!==false);
+}
 const allowed={leaveRequests:'variation',leaveCampaigns:'approve',variations:'variation',competencies:'competenceCreate',trainingCompletions:'schedulePeopleEvents',courseCatalogOverrides:'schedulePeopleEvents',trainingEvents:'schedulePeopleEvents',medicalAppointments:'schedulePeopleEvents',activities:'activityEdit',activityDiary:'diaryEdit',activityPublications:'activityPublish',safetyRecords:'safetyManage',peopleRecords:'adminManage',manualLocations:'adminManage',shiftRules:'adminManage',theoreticalRules:'adminManage',rotationJumps:'adminManage',ruleConfig:'adminManage',presenceImportVersion:'adminManage',presenceImportHistory:'adminManage',auditLog:'adminManage',activityCatalog:'activityEdit',odlCatalog:'activityEdit',locationCatalog:'activityEdit'};
 export function visibleState(data,user){
  const d=structuredClone(data),role=user.role,scoped=!['owner','specialist','administrative'].includes(role);
@@ -439,6 +445,7 @@ Deno.serve(async request=>{
  const raw=await request.text();if(raw.length>14_000_000)return json({error:'Richiesta troppo grande'},413);
  let body;try{body=JSON.parse(raw);}catch{return json({error:'Dati non validi'},400);}
  const row=fail(await service.from('umte_manager_state').select('*').eq('id',1).maybeSingle());
+ if(!activeUmteMember(user,row?.data))return json({error:'Accesso non autorizzato: verifica il profilo con il responsabile.'},403);
  if(body.action==='members'){
  if(user.role!=='owner')return json({error:'Riservato al responsabile'},403);
  if(body.remove){
