@@ -174,3 +174,14 @@
   .umte-mobile-head {display:none!important;}
 }
 @media screen and (max-width:360px) {#umsItems{grid-template-columns:1fr!important;}}
+
+/* One complete menu at the top; bottom bar remains a short list of frequent actions. */
+@media(max-width:820px){
+ dialog#umte-mobile-sheet{inset:64px 10px auto auto!important;width:min(380px,calc(100vw - 20px))!important;max-width:calc(100vw - 20px)!important;max-height:calc(100dvh - 84px)!important;border-radius:14px!important;margin:0!important;overflow:auto!important}
+ #umte-mobile-sheet>section{padding:14px!important}
+ #umsItems{display:grid!important;grid-template-columns:1fr!important;gap:12px!important}
+ #umsItems>section{display:grid;gap:5px}
+ #umsItems h3{margin:0 0 3px;color:#627986;font-size:12px;font-weight:700}
+ #umsItems button{text-align:left}
+ #umsItems button[aria-current="page"]{background:#dff3ef!important;border-color:#94c8bc!important;color:#12534a!important}
+}
