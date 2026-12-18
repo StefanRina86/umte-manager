@@ -285,6 +285,102 @@ async function open(){
   for(const [before,after] of [["function editDiaryEntry(entryId){","function editDiaryEntry(entryId,focusInput=true){"],["window.UMTETraining?.configureDiary(activity,item);el('diaryDone').focus();","window.UMTETraining?.configureDiary(activity,item);if(focusInput)el('diaryDone').focus();"],["resetDiaryEntry(fresh);renderDiaryHistory(activityId);renderAll();explain('Rapportino salvato online');","editDiaryEntry(record.id,false);el('diaryCancelEdit').textContent='Nuovo rapportino';renderDiaryHistory(activityId);renderAll();explain('Rapportino salvato online. I dati restano visibili; usa Nuovo rapportino solo per una nuova registrazione.');feedback.scrollIntoView({block:'nearest'});"],["el('diaryCancelEdit').hidden=false;el('diaryPrintCurrent').hidden=false;","el('diaryCancelEdit').hidden=false;el('diaryCancelEdit').textContent='Nuovo rapportino';el('diaryPrintCurrent').hidden=false;"],["el('diaryEntryId').value='';el('diaryDate')","el('diaryEntryId').value='';el('diaryCancelEdit').textContent='Nuovo rapportino';el('diaryDate')"],["${can('diaryEdit')&&canEditDiaryRecord(item)?`<button type=\"button\" class=\"diary-edit\" data-edit-diary=\"${escapeHtml(item.id)}\">Modifica</button>`:''}","${can('diaryEdit')&&canEditDiaryRecord(item)?`<button type=\"button\" class=\"diary-edit\" data-edit-diary=\"${escapeHtml(item.id)}\">Modifica</button>`:''}${can('diaryEdit')&&canEditDiaryRecord(item)?`<button type=\"button\" class=\"diary-edit\" data-cancel-diary=\"${escapeHtml(item.id)}\">Annulla rapportino</button>`:''}"],["${can('diaryEdit')&&canEditDiaryRecord(entry)?`<button class=\"detail-button\" data-edit-report=\"${escapeHtml(entry.id)}\">Modifica</button>`:''}","${can('diaryEdit')&&canEditDiaryRecord(entry)?`<button class=\"detail-button\" data-edit-report=\"${escapeHtml(entry.id)}\">Modifica</button>`:''}${can('diaryEdit')&&canEditDiaryRecord(entry)?`<button type=\"button\" class=\"detail-button\" data-cancel-diary=\"${escapeHtml(entry.id)}\">Annulla rapportino</button>`:''}"],["el('diaryHistory').addEventListener('click',ev=>{const edit=","async function cancelDiaryFromUi(id,button){\n const report=state.activityDiary.find(r=>String(r.id)===String(id));if(!report||!canEditDiaryRecord(report)||!can('diaryEdit')||button.disabled)return;\n if(!confirm('Annullare questo rapportino? Verrà tolto dallo storico operativo; le registrazioni collegate e già certificate resteranno protette.'))return;\n button.disabled=true;const original=button.textContent;button.textContent='Annullamento…';\n try{const ready=await window.UMTECloudAwaitSave?.();if(ready&&!ready.ok)throw Error('Completa il salvataggio in corso prima di annullare');const revision=window.UMTECloudCurrentRevision?.();if(!Number.isFinite(Number(revision)))throw Error('Archivio non disponibile');\n const response=await window.UMTECloudApi({action:'cancelDiary',revision,reportId:id}),result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||'Annullamento non riuscito');\n alert('Rapportino annullato. Aggiorno lo storico.');location.reload();\n }catch(error){alert(error.message||'Annullamento non riuscito');button.disabled=false;button.textContent=original;}\n }\n document.addEventListener('click',ev=>{const button=ev.target.closest?.('[data-cancel-diary]');if(button){ev.preventDefault();cancelDiaryFromUi(button.dataset.cancelDiary,button);}});\n el('diaryHistory').addEventListener('click',ev=>{const edit="]]){let target=before;if(!html.includes(target)&&target.includes("&&canEditDiaryRecord("))target=target.replace(/&&canEditDiaryRecord\((item|entry)\)/,'');if(!html.includes(target))throw Error('Aggiornamento rapportini incompatibile: '+before.slice(0,55));html=html.replace(target,()=>after);}
   if(!html.includes('function canEditDiaryRecord('))html=html.replace('  function renderDiaryHistory(activityId){', '  function canEditDiaryRecord(entry){const u=window.UMTE_SHARED?.user||{};return [\'owner\',\'specialist\',\'administrative\'].includes(u.role)||Boolean(u.id&&String(entry.createdByUserId||\'\')===String(u.id));}\n  function renderDiaryHistory(activityId){');
   html=html.replace('</head>',"<style id=\"te-d-mobile-feedback\">\n@media(max-width:820px){\n#diaryDialog[open],#unplannedDiaryDialog[open]{position:fixed!important;inset:auto 0 0!important;margin:0 auto!important;width:min(100%,640px)!important;max-width:100%!important;max-height:calc(100vh - 12px)!important;max-height:calc(100dvh - 12px)!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;box-sizing:border-box}\nbody:has(#diaryDialog[open]),body:has(#unplannedDiaryDialog[open]){overflow:hidden!important;overscroll-behavior:none}\n#diaryForm{padding:12px!important;overflow:visible!important;min-width:0!important}\n#diaryDialog .modal-actions,#unplannedDiaryDialog .umte-quick-actions{position:sticky!important;bottom:0!important;z-index:10;background:#fff;padding:9px 0 calc(9px + env(safe-area-inset-bottom));display:flex!important;flex-wrap:wrap!important;gap:6px!important;border-top:1px solid #d5e0e5;margin-top:12px!important}\n#diaryDialog .modal-actions button,#unplannedDiaryDialog .umte-quick-actions button{flex:1 1 125px;min-height:44px!important;width:auto!important;white-space:normal!important;margin:0!important}\n#diarySaveFeedback{position:static!important;padding:8px!important;margin:8px 0}\n#diaryDialog .diary-history{max-height:240px;overflow:auto;overscroll-behavior:contain}\n}\n</style></head>");
+  // Shared filters for weekly and monthly schedules, availability and activity cards.
+  function installPlanningFilters(){
+ const groups={
+  schedule:{ids:['shiftNucleus','monthNucleus'],all:'Tutti i nuclei',title:'Nuclei'},
+  program:{ids:['activityNucleus','resourceNucleus'],all:'Tutti i nuclei',title:'Nuclei'},
+  codes:{ids:['resourceShift'],all:'Tutti i turni',title:'Turni'}
+ };
+ const style=document.createElement('style');
+ style.textContent=`
+ body select.umte-filter-source{display:none!important}
+ body button.umte-filter-open{display:flex!important;align-items:center;justify-content:space-between;gap:6px;min-height:44px;width:100%;min-width:0;max-width:100%;white-space:normal!important;text-align:left;background:white;color:#133b49;border:1px solid #b7cdd3;border-radius:9px;padding:8px 10px;font-size:14px;line-height:1.3}
+ body button.umte-filter-open.active{background:#e2f5ef;color:#075647;border-color:#72ad9c}
+ .umte-filter-open:after{content:'⌄'}
+ body dialog.umte-picker{box-sizing:border-box;width:min(380px,94vw)!important;max-height:85dvh!important;margin:auto;padding:16px;border:0;border-radius:16px;color:#143746;background:white;overflow:auto}
+ .umte-picker::backdrop{background:#102e3c66}
+ body .umte-picker label{display:flex!important;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:16px}
+ body .umte-picker input[type=checkbox]{width:20px!important;height:20px!important;min-height:0!important;flex:none;accent-color:#096652;margin:0}
+ .umte-picker footer{display:flex;gap:8px;position:sticky;bottom:0;background:white;padding:8px 0}
+ .umte-picker button{flex:1;min-height:44px;border-radius:9px;background:#edf3f4;color:#133b49;border:0;font-weight:600}
+ .umte-picker button:last-child{background:#065f54;color:white}
+ `;
+ document.head.append(style);
+ function commit(group,values,redraw=true){
+  group.values=new Set(values);
+  const names=[...group.values],summary=names.join(', ')||group.all;
+  for(const id of group.ids)el(id).value=names.length===1?names[0]:'';
+  for(const button of group.buttons){
+   button.textContent=summary;
+   button.classList.toggle('active',!!names.length);
+   button.setAttribute('aria-label',group.title+' · '+summary);
+  }
+  if(!redraw)return;
+  if(group===groups.schedule){renderShiftTable();if(!el('shiftMonthlyPanel').hidden)renderMonthly();}
+  else renderActivities();
+ }
+ function choose(group){
+  const options=new Set(group.values);
+  for(const id of group.ids)for(const o of el(id).options)if(o.value&&!o.disabled)options.add(o.value);
+  const dialog=document.createElement('dialog');
+  dialog.className='umte-picker';
+  dialog.setAttribute('aria-label',group.title);
+  dialog.innerHTML='<strong></strong><div></div><footer><button type="button">Annulla</button><button type="button">Applica</button></footer>';
+  dialog.querySelector('strong').textContent=group.title;
+  const boxes=[];
+  for(const value of ['',...options]){
+   const label=document.createElement('label'),box=document.createElement('input');
+   box.type='checkbox';box.value=value;box.checked=value?group.values.has(value):!group.values.size;
+   label.append(box,value||group.all);dialog.querySelector('div').append(label);boxes.push(box);
+   box.onchange=()=>{
+    if(!value)for(const other of boxes.slice(1))other.checked=false;
+    boxes[0].checked=!boxes.slice(1).some(b=>b.checked);
+   };
+  }
+  const [cancel,apply]=dialog.querySelectorAll('button');
+  cancel.onclick=()=>dialog.close();
+  apply.onclick=()=>{dialog.close();commit(group,boxes.filter(b=>b.value&&b.checked).map(b=>b.value));};
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);dialog.showModal();
+ }
+ function bind(group,select){
+  const button=document.createElement('button');button.type='button';button.className='umte-filter-open';
+  button.setAttribute('aria-haspopup','dialog');button.onclick=()=>choose(group);
+  select.classList.add('umte-filter-source');select.after(button);group.buttons.push(button);
+ }
+ for(const group of Object.values(groups)){
+  group.buttons=[];
+  for(const id of group.ids){
+   const select=el(id);bind(group,select);
+   select.addEventListener('change',()=>commit(group,select.value?[select.value]:[]),true);
+  }
+  const initial=el(group.ids[0]).value;
+  commit(group,initial?[initial]:[],false);
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  const mobile=document.querySelector('.umte-mobile-week-tools select');
+  if(mobile){bind(groups.schedule,mobile);commit(groups.schedule,groups.schedule.values,false);}
+ },{once:true});
+ return {
+  match:(key,value)=>!groups[key].values.size||groups[key].values.has(value),
+  focusNucleus:value=>commit(groups.schedule,value?[value]:[],false)
+ };
+}
+  const planningEdits=[
+    ["try{setupOptions();updateCompetenceSelection();login('personal');}","let planningFilters;\n  try{setupOptions();planningFilters=installPlanningFilters();updateCompetenceSelection();login('personal');}"],
+    ["el('monthNucleus').value=record.nucleus;el('shiftNucleus').value=record.nucleus;","planningFilters.focusNucleus(record.nucleus);"],
+    ["(!nucleus||rs[0].nucleus===nucleus)","(planningFilters.match('schedule',rs[0].nucleus))"],
+    ["(!nucleus||first.nucleus===nucleus)","(planningFilters.match('schedule',first.nucleus))"],
+    ["(!nucleus||r.nucleus===nucleus)","(planningFilters.match('schedule',r.nucleus))"],
+    ["(nucleus&&record.nucleus!==nucleus)","!planningFilters.match('schedule',record.nucleus)"],
+    ["(!nucleus||activity.nucleus===nucleus)","planningFilters.match('program',activity.nucleus)&&planningFilters.match('codes',inferredActivityShift(activity))"],
+    ["!el('resourceNucleus').value||p.nucleus===el('resourceNucleus').value","planningFilters.match('program',p.nucleus)"],
+    ["fill('resourceShift',[...codes]","for(const a of state.activities)if(dates.includes(a.date))codes.add(inferredActivityShift(a));\n    fill('resourceShift',[...codes]"],
+    ["source.people,dates,{nucleus:el('resourceNucleus').value,team:el('resourceTeam').value,shift:el('resourceShift').value,person:el('activityPersonFilter').value,availableOnly:el('resourceAvailableOnly').checked});","source.people.filter(p=>planningFilters.match('program',p.nucleus)),dates,{team:el('resourceTeam').value,person:el('activityPersonFilter').value,availableOnly:el('resourceAvailableOnly').checked}).filter(row=>planningFilters.match('codes',row.code));"]
+  ];
+  html=html.replace("function renderShiftTable()",()=>installPlanningFilters.toString()+"\n  function renderShiftTable()");
+  for(const [before,after] of planningEdits)html=html.replaceAll(before,()=>after);
   document.open();document.write(html);document.close();
 }
 
