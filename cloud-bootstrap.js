@@ -113,8 +113,8 @@ async function open(){
  if(html.includes(restSwitch))html=html.replace(restSwitch,"const rest=['RGLS','RISE','RGLSR'].includes(event.shift.planned)||['RGLS','RISE','RGLSR'].includes(event.shift.effective);");
  html=html.replace('<script src="segnalazioni.js"></script>','<script src="segnalazioni.js?v=final-20261117-r4"></script>');
  html=html.replace('<script src="risorse-settimana.js"></script>','<script src="risorse-settimana.js?v=allocation-20261117"></script>');
- html=html.replace('<script src="formazione-regole-energia.js"></script>','<script src="formazione-regole-energia.js?v=lunch-20261117"></script>');
- html=html.replace('<script src="formazione-regole.js"></script>','<script src="formazione-regole.js?v=lunch-20261117"></script>');
+ html=html.replace('<script src="formazione-regole-energia.js"></script>','<script src="formazione-regole-energia.js?v=20261220-rest-1"></script>');
+ html=html.replace('<script src="formazione-regole.js"></script>','<script src="formazione-regole.js?v=20261220-rest-1"></script>');
  const end=html.lastIndexOf('</body>');
  if(end<0)throw Error('HTML applicazione incompleto');
  html=html.slice(0,end)+'<style id="umte-v3-mobile">'+umteV3Style+'</style><style id="umte-desktop-month">'+desktopMonthStyle+'</style><script id="umte-v3-script">'+umteV3Script+'</script>'+html.slice(end);
@@ -234,7 +234,7 @@ async function open(){
 
   }
   html=html.replace('<script src="abilitazioni.js"></script>','<script src="abilitazioni.js?v=20261214-samac-monitoring-2"></script>');
-  {const i=html.toLowerCase().lastIndexOf('</body>');if(i>=0)html=html.slice(0,i)+'<script src="course-candidates.js?v=20261214-3" defer></script>'+html.slice(i);}
+  {const i=html.toLowerCase().lastIndexOf('</body>');if(i>=0)html=html.slice(0,i)+'<script src="course-candidates.js?v=20261220-rest-1" defer></script>'+html.slice(i);}
   html=html.replace('<div id="adminAbilityAdvanced" class="form-grid three">','<div id="adminAbilityAdvanced" class="form-grid three"><label>Data conseguimento<input id="adminAbilityEditAcquired" type="date"></label><label>Inizio esercizio documentato del ruolo<input id="adminAbilityExerciseSince" type="date"></label><span></span>');
   html=html.replace("el('adminAbilityOriginalCode').value=record?.code||'';","el('adminAbilityOriginalCode').value=record?.code||'';el('adminAbilityEditAcquired').value=record?.acquiredOn||'';el('adminAbilityEditAcquired').max=todayLocal;el('adminAbilityExerciseSince').value=record?.documentedExerciseSince||'';el('adminAbilityExerciseSince').max=todayLocal;");
   html=html.replace("let initialPlan={};if(!original)", "const editAcquired=el('adminAbilityEditAcquired').value,exerciseSince=el('adminAbilityExerciseSince').value;if(original&&((editAcquired&&editAcquired>todayLocal)||(exerciseSince&&exerciseSince>todayLocal)||(editAcquired&&exerciseSince&&exerciseSince<editAcquired))){toast('Date di conseguimento/esercizio non coerenti');return;}let initialPlan={};if(!original)");
@@ -381,6 +381,20 @@ async function open(){
   ];
   html=html.replace("function renderShiftTable()",()=>installPlanningFilters.toString()+"\n  function renderShiftTable()");
   for(const [before,after] of planningEdits)html=html.replaceAll(before,()=>after);
+  // Course planning: keep rest days out of attendance and resource reservations.
+  html=html.replace('src="risorse-regole.js"','src="risorse-regole.js?v=20261220-rest-1"');
+  const courseEdits=[
+    ["function courseDraft(){return{id:","function courseDraft(){return{weekendRests:true,id:"],
+    ["const appointment=appointmentBounds(date,draft.start,draft.end),theory=","const weekday=parseDate(date).getDay();\n        if(weekday===6||weekday===0){\n          const after=weekday===6?'RGLS':'RISE';\n          days.push({personId:String(personId),date,before:context.effective,theoretical:context.planned,shiftCode:after,keepShift:false,canKeep:false,weekendRest:true});\n          proposals.set(personnelEventKey(personId,date),{personId,date,before:context.effective,after,reason:'Riposo durante il corso: '+draft.title});\n          return;\n        }\n        const appointment=appointmentBounds(date,draft.start,draft.end),theory="],
+    ["plan.days.map(day=>`<div class=\"event-preview-row\"","plan.days.filter(day=>!day.weekendRest).map(day=>`<div class=\"event-preview-row\""],
+    ["&&date>=event.startDate&&date<=event.endDate","&&window.UMTEResourceRules.classroom(event,date)"],
+    ["const plan=updateCoursePreview()||buildCoursePlan(draft,existing),changes=","const plan=updateCoursePreview()||buildCoursePlan(draft,existing);\n    if(!plan.days.some(day=>!day.weekendRest)){toast('Seleziona almeno una giornata di corso dal lunedì al venerdì.');return;}\n    const changes="],
+    ["Usato per il controllo dei riposi prima e dopo il corso","Durante il corso il sabato è RGLS e la domenica RISE."],
+    ["if(previous.base&&workCodes.has(previous.effective))","if(previous.base&&!proposalMap.has(personnelEventKey(personId,previousDate))&&workCodes.has(previous.effective))"],
+    ["if(next.base&&workCodes.has(next.effective))","if(next.base&&!proposalMap.has(personnelEventKey(personId,nextDate))&&workCodes.has(next.effective))"],
+    ["event.dayShifts.every(d=>d.keepShift)","event.dayShifts.every(d=>d.keepShift||d.weekendRest)"]
+  ];
+  for(const [before,after] of courseEdits)html=html.replaceAll(before,()=>after);
   document.open();document.write(html);document.close();
 }
 

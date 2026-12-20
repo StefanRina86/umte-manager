@@ -2,13 +2,16 @@
   'use strict';
   const clone=x=>JSON.parse(JSON.stringify(x));
   function days(a,b){if(!/^\d{4}-\d{2}-\d{2}$/.test(a||'')||!/^\d{4}-\d{2}-\d{2}$/.test(b||'')||b<a)return[];const start=new Date(a+'T12:00:00Z'),end=new Date(b+'T12:00:00Z');if((end-start)/864e5>370)return[];const out=[];for(let d=start;d<=end;d.setUTCDate(d.getUTCDate()+1))out.push(d.toISOString().slice(0,10));return out;}
+  function courseDates(event){
+    return days(event.startDate,event.endDate).filter(date=>!event.weekendRests||![0,6].includes(new Date(date+'T12:00:00Z').getUTCDay()));
+  }
   function addMonths(date,months){if(!date||!Number.isInteger(+months)||+months<1)return'';const d=new Date(date+'T12:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+Number(months));const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);}
   const activityId=(eventId,personId,date)=>`CF-${eventId}-${personId}-${date}`;
   function historyFor(state,eventId){const ids=new Set(state.activities.filter(a=>a.sourceCourseEventId===eventId).map(a=>a.id));return state.activityDiary.some(d=>ids.has(d.activityId));}
   function syncActivities(state,event,people,now,by){
     const wanted=new Set(),old=state.activities.filter(a=>a.sourceCourseEventId===event.id);let changed=false;
     for(const personId of event.personIds||[]){const p=people.find(p=>String(p.id)===String(personId));if(!p)continue;
-      for(const date of days(event.startDate,event.endDate)){
+      for(const date of courseDates(event)){
         const id=activityId(event.id,String(personId),date);wanted.add(id);const existing=state.activities.find(a=>a.id===id),next={...existing,id,title:`Formazione · ${event.title} · ${p.displayName}`,type:'Formazione',date,shiftCode:(event.dayShifts||[]).find(d=>String(d.personId)===String(personId)&&d.date===date)?.shiftCode||'MF',start:event.start||'08:30',end:event.end||'17:06',nucleus:p.nucleus,team:p.team?'Squadra '+p.team:'',location:event.location||'Sede da confermare',source:'Pianificazione corsi',reference:event.title,trafficCondition:'not_applicable',workPlan:'',linkedAnomalyIds:[],odls:[],people:[String(personId)],roles:[],roleAssignments:{},documents:['TE-D formazione'],status:existing?.status||'ready',notes:event.notes||'',sourceCourseEventId:event.id,trainingPersonId:String(personId),courseCatalogId:event.catalogId||'',createdAt:existing?.createdAt||now,createdBy:existing?.createdBy||by};
         if(!existing){state.activities.push(next);changed=true;}else{const before=JSON.stringify(existing);Object.assign(existing,next);if(JSON.stringify(existing)!==before)changed=true;}
       }
@@ -17,7 +20,7 @@
     return changed;
   }
   function refreshCompletions(state,event,catalog,now,by){
-    const previous=state.trainingCompletions||[],result=previous.filter(c=>c.eventId!==event.id),item=catalog.find(c=>c.id===event.catalogId),dates=days(event.startDate,event.endDate);
+    const previous=state.trainingCompletions||[],result=previous.filter(c=>c.eventId!==event.id),item=catalog.find(c=>c.id===event.catalogId),dates=courseDates(event);
     for(const personId of event.personIds||[]){
       const sessions=dates.map(date=>{
         const a=state.activities.find(a=>a.id===activityId(event.id,String(personId),date));if(!a)return null;

@@ -50,15 +50,62 @@
  const state=field('Esito',el('select'));for(const [v,t] of [['candidate','Candidati'],['all','Tutti gli esiti'],['pending','Requisiti mancanti di evidenza'],['excluded','Non eleggibili'],['owned','Già abilitati']])state.add(new Option(t,v));
  const info=el('p'),counts=el('p'),scroll=el('div'),table=el('table');scroll.className='table-scroll';scroll.style.maxHeight='520px';scroll.append(table);box.append(bar,info,counts,scroll);panel.prepend(box);
  const events=document.getElementById('personnelEvents');if(events){const shortcut=el('button','Trova candidati ai corsi');shortcut.type='button';shortcut.className='button secondary';shortcut.onclick=()=>{document.querySelector('[data-view="people"]')?.click();const area=document.getElementById('peopleAreaMode');if(area){area.value='operational';area.dispatchEvent(new Event('change'));}box.open=true;box.scrollIntoView({block:'start'});course.focus();};events.prepend(shortcut);}
+ const selected=new Set(),create=el('button'),reset=el('button','Azzera selezione');
+ const allowed=api.can('schedulePeopleEvents')&&window.UMTETrainingBridge;
+ let key='';
+ function count(){
+  create.textContent='Inserisci nel nuovo corso ('+selected.size+')';
+  reset.disabled=create.disabled=!selected.size;
+ }
+ if(allowed){
+  create.type=reset.type='button';create.className='button primary';reset.className='button secondary';
+  const actions=el('div');actions.className='toolbar';actions.append(create,reset);box.insertBefore(actions,scroll);
+  reset.onclick=()=>{selected.clear();render();};
+  create.onclick=()=>{
+   render();
+   const program=N.find(course.value),bridge=window.UMTETrainingBridge;
+   if(!selected.size||!program||!api.can('schedulePeopleEvents'))return;
+   bridge.openCourse();
+   if(!document.getElementById('courseDialog').open)return;
+   const catalog=document.getElementById('courseCatalogSelect');
+   document.getElementById('courseStartDate').value=date.value;
+   document.getElementById('courseEndDate').value=date.value;
+   document.getElementById('courseTurnPolicy').value='mf';
+   catalog.value=program.id;
+   catalog.dispatchEvent(new Event('change'));
+   bridge.selectParticipants([...selected]);
+   if(!catalog.value)api.toast('Scegli il corso dal catalogo.');
+  };
+ }
  function render(){
+  const next=course.value+'|'+date.value;
+  if(next!==key){selected.clear();key=next;}
+  count();
   table.replaceChildren();const p=N.find(course.value);if(!p||!E.dateOk(date.value)){info.textContent='Scegli il corso e la data per ottenere la preselezione.';counts.textContent='';return;}
   info.textContent='Propedeuticità: '+p.prerequisitesText+' · Preselezione professionale; requisiti generali, sanitari, titoli di studio e ammissione formale spettano alla struttura competente (SAMAC Parte Comune III.2).';
   const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)&&(!profile.value||x.qualification===profile.value)).map(person=>({person,...E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d))})).sort(E.sort);
+  if(selected.size){
+   const valid=new Set(api.people().filter(x=>x.active!==false&&selected.has(String(x.id))&&E.evaluate(x,p.code,date.value,Q,(v,d)=>V.validityState(v,d)).state==='candidate').map(x=>String(x.id)));
+   for(const id of selected)if(!valid.has(id))selected.delete(id);
+   count();
+  }
   const labels={candidate:'Candidato',pending:'Dati insufficienti',excluded:'Non eleggibile',owned:'Già abilitato'};
   counts.textContent=['candidate','pending','excluded','owned'].map(k=>labels[k]+': '+all.filter(x=>x.state===k).length).join(' · ')+' · Anzianità: CID crescente (criterio UM); CID non numerici in fondo.';
-  const head=el('thead'),hr=el('tr');for(const t of ['Nominativo','Nucleo','CID','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
+  const head=el('thead'),hr=el('tr');if(allowed)hr.append(el('th','Scegli'));for(const t of ['Nominativo','Nucleo','CID','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
   const body=el('tbody');for(const row of all.filter(x=>state.value==='all'||x.state===state.value)){
-   const tr=el('tr');for(const t of [row.person.displayName,row.person.nucleus])tr.append(el('td',t));
+   const tr=el('tr');
+   if(allowed){
+    const cell=el('td');
+    if(row.state==='candidate'){
+     const input=el('input'),id=String(row.person.id);
+     input.type='checkbox';input.checked=selected.has(id);input.setAttribute('aria-label','Seleziona '+row.person.displayName);
+     input.style.cssText='width:22px;height:22px;min-height:0;accent-color:#096652';
+     input.onchange=()=>{if(input.checked)selected.add(id);else selected.delete(id);count();};
+     cell.append(input);
+    }
+    tr.append(cell);
+   }
+   for(const t of [row.person.displayName,row.person.nucleus])tr.append(el('td',t));
    tr.append(el('td',String(row.person.id??'—')));
    const result=el('td',labels[row.state]);result.style.color=row.state==='candidate'?'#226239':row.state==='excluded'?'#a22b36':'#775300';tr.append(result,el('td',row.reason));body.append(tr);
   }table.append(body);

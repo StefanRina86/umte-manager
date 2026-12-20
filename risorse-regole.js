@@ -56,6 +56,9 @@
     for(const role of req.roles||[]){const label=labels[role],person=assigned.find(p=>sid(p.id)===sid(activity.roleAssignments?.[label]));if(!person)issues.push('Verbale: manca l’incaricato per '+label+'.');else if(!eligible(person,role,activity.date,req))issues.push('Verbale: requisito '+label+' da verificare per '+person.displayName+'.');}
     return issues;
   }
+  function classroom(c,date){
+    return date>=c.startDate&&date<=c.endDate&&(!c.weekendRests||![0,6].includes(new Date(date+'T12:00:00Z').getUTCDay()));
+  }
   function courseDay(event,personId,date){return(event.dayShifts||[]).find(d=>sid(d.personId)===sid(personId)&&d.date===date)||{shiftCode:'MF',keepShift:false};}
   function busy(state,personId,activity,options={}){
     const target=windowFor(activity),found=new Map(),ignored=new Set([activity.id,...(options.ignoreIds||[])].filter(Boolean).map(sid));
@@ -63,8 +66,8 @@
     for(const c of state.trainingEvents||[]){
       if(sid(c.id)===sid(ownCourse)||!(c.personIds||[]).map(sid).includes(sid(personId)))continue;
       // MF reserves this operational day, even if the classroom session is shorter.
-      if(activity.date>=c.startDate&&activity.date<=c.endDate&&(!courseDay(c,personId,activity.date).keepShift||overlaps(target,windowFor({date:activity.date,start:c.start,end:c.end}))))found.set('course:'+c.id,{kind:'course',id:c.id,label:'Corso: '+c.title});
-      else for(const d of [target?.start?.slice(0,10),target?.end?.slice(0,10)])if(d>=c.startDate&&d<=c.endDate&&overlaps(target,windowFor({date:d,start:c.start,end:c.end})))found.set('course:'+c.id,{kind:'course',id:c.id,label:'Corso: '+c.title});
+      if(classroom(c,activity.date)&&(!courseDay(c,personId,activity.date).keepShift||overlaps(target,windowFor({date:activity.date,start:c.start,end:c.end}))))found.set('course:'+c.id,{kind:'course',id:c.id,label:'Corso: '+c.title});
+      else for(const d of [target?.start?.slice(0,10),target?.end?.slice(0,10)])if(classroom(c,d)&&overlaps(target,windowFor({date:d,start:c.start,end:c.end})))found.set('course:'+c.id,{kind:'course',id:c.id,label:'Corso: '+c.title});
     }
     for(const a of state.activities||[]){
       if(!active(a)||ignored.has(sid(a.id))||!member(a,personId)||a.sourceCourseEventId&&sid(a.sourceCourseEventId)===sid(ownCourse))continue;
@@ -93,7 +96,7 @@
   function localStamp(d){const p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;}
   function courseImpact(state,draft,proposals=[]){
     const rows=[];for(const a of state.activities||[]){if(!active(a)||a.sourceCourseEventId)continue;for(const pid of [...new Set((a.people||[]).map(sid))]){
-      const course=(draft.personIds||[]).map(sid).includes(pid)&&a.date>=draft.startDate&&a.date<=draft.endDate&&(!courseDay(draft,pid,a.date).keepShift||overlaps(windowFor(a),windowFor({date:a.date,start:draft.start,end:draft.end})));
+      const course=(draft.personIds||[]).map(sid).includes(pid)&&classroom(draft,a.date)&&(!courseDay(draft,pid,a.date).keepShift||overlaps(windowFor(a),windowFor({date:a.date,start:draft.start,end:draft.end})));
       const adjustment=proposals.find(p=>sid(p.personId)===pid&&p.date===a.date&&p.after!==p.before);
       if(course||adjustment)rows.push({activityId:a.id,personId:pid,date:a.date,title:a.title,reason:course?(courseDay(draft,pid,a.date).keepShift?'Sovrapposizione con orario del corso':'Giornata MF'):'Adeguamento turno '+adjustment.after});
     }}return rows;
@@ -101,7 +104,7 @@
   function daily(ctx,people,date){
     const out={total:0,present:0,training:0,occupied:0,free:0,absent:0,unknown:0,conflicts:0};
     for(const p of new Map(people.filter(p=>p.active!==false).map(p=>[sid(p.id),p])).values()){
-      out.total++;const r=ctx.record(p.id,date),courses=(ctx.state.trainingEvents||[]).some(c=>(c.personIds||[]).map(sid).includes(sid(p.id))&&date>=c.startDate&&date<=c.endDate),formation=courses||r?.effective==='MF';
+      out.total++;const r=ctx.record(p.id,date),courses=(ctx.state.trainingEvents||[]).some(c=>(c.personIds||[]).map(sid).includes(sid(p.id))&&classroom(c,date)),formation=courses||r?.effective==='MF';
       const acts=(ctx.state.activities||[]).filter(a=>active(a)&&a.date===date&&member(a,p.id));
       if(acts.some(a=>!check(ctx,p.id,a).available))out.conflicts++;
       if(!r){out.unknown++;continue;}
@@ -113,5 +116,5 @@
       if(busy(ctx.state,p.id,request).length)out.occupied++;else out.free++;
     }return out;
   }
-  return{commonVerbaleSetup,verbaleOdls,interruptionScope,interruptionMissing,courseDay,windowFor,overlaps,busy,check,courseImpact,daily,verbaleWindows,transferredId,planVerbaleTransfer,validateRequirements};
+  return{classroom,commonVerbaleSetup,verbaleOdls,interruptionScope,interruptionMissing,courseDay,windowFor,overlaps,busy,check,courseImpact,daily,verbaleWindows,transferredId,planVerbaleTransfer,validateRequirements};
 });
