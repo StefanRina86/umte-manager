@@ -406,11 +406,14 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
   }
  }
  if(patch.trainingEvents){
-  // MF o altro corso su RGLS: l'intera prestazione netta è straordinario.
+  // Il turno MF e i riposi ripianificati dal corso non generano competenze.
+  // Restano separati gli eventuali turni lavorati mantenuti.
   const now=new Date().toISOString(),changedIds=new Set((patch.trainingEvents||[]).filter(e=>!same(e,(data.trainingEvents||[]).find(x=>sid(x.id)===sid(e.id)))).map(e=>sid(e.id)));
   for(const event of next.trainingEvents||[]){
    if(!changedIds.has(sid(event.id)))continue;
    for(const day of event.dayShifts||[]){
+    const courseCode=String(day.shiftCode||'MF').toUpperCase();
+    if(day.weekendRest||['MF','RGLS','RISE','RGLSR','RISER'].includes(courseCode))continue;
     if(String(day.before||day.theoretical||'').toUpperCase()!=='RGLS')continue;
     const pid=sid(day.personId),date=String(day.date||'');
     const from=String(event.start||'08:30'),to=String(event.end||'17:06');

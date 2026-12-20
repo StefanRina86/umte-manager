@@ -17,6 +17,14 @@ const $=id=>document.getElementById(id);
 function fromCourse(pid,date){
  return (api.state.trainingEvents||[]).find(e=>(e.personIds||[]).some(id=>String(id)===pid)&&e.startDate<=date&&e.endDate>=date);
 }
+function courseRestMoved(pid,date,shift){
+ const code=String(shift||'').toUpperCase();
+ if(['RGLS','RISE','RGLSR','RISER'].includes(code))return true;
+ if(code!=='MF')return false;
+ const course=fromCourse(pid,date);
+ if(course)return true;
+ return (api.state.variations||[]).some(v=>String(v.personId)===pid&&v.date===date&&v.sourceEventType==='course'&&v.shift==='MF');
+}
 function expectedTimes(pid,date,defaults){
  const v=(api.state.variations||[]).find(x=>String(x.personId)===pid&&x.date===date);
  const course=fromCourse(pid,date);
@@ -26,7 +34,7 @@ function applyCompetence(){
  const pid=String($('competencePerson')?.value||''),date=$('competenceDate')?.value;
  if(!pid||!date||String(api.record?.(pid,date)?.planned||'')!=='RGLS')return true;
  const actual=String(api.record?.(pid,date)?.effective||'');
- if(!actual||['RGLS','RISE','RGLSR'].includes(actual))return true;
+ if(!actual||courseRestMoved(pid,date,actual))return true;
  const [proposedFrom,proposedTo]=expectedTimes(pid,date,[$('overtimeStart')?.value,$('overtimeEnd')?.value]);
  if(!$('overtimeStart').value)$('overtimeStart').value=proposedFrom;
  if(!$('overtimeEnd').value)$('overtimeEnd').value=proposedTo;
@@ -45,7 +53,7 @@ function applyDiary(){
  let count=0;
  for(const row of document.querySelectorAll('#diaryCompetencePeople [data-diary-person]')){
   const pid=String(row.dataset.diaryPerson),record=api.record?.(pid,date);
-  if(String(record?.planned||'')!=='RGLS'||['RGLS','RISE','RGLSR'].includes(String(record?.effective||'')))continue;
+  if(String(record?.planned||'')!=='RGLS'||courseRestMoved(pid,date,record?.effective)||activity.sourceCourseEventId&&activity.shiftCode==='MF')continue;
   const flag=row.querySelector('[data-diary-allowance="overtime"]');
   if(flag){flag.checked=true;count++;}
  }
@@ -65,7 +73,7 @@ function registerVariationOvertime(){
     shift=String($('variationShift')?.value||'').toUpperCase();
   if(!pid||!date||String(api.record?.(pid,date)?.planned||'').toUpperCase()!=='RGLS')return;
   const absence=new Set(['RGLS','RISE','RGLSR','FE','C','CR','MM','MF0','AS','ASP','CP','CS','H','PF','PS','PL','RFS']);
-  if(absence.has(shift))return;
+  if(absence.has(shift)||courseRestMoved(pid,date,shift))return;
   const start=$('variationActualStart')?.value,end=$('variationActualEnd')?.value,calc=calculate(start,end);
   if(!calc){e.preventDefault();e.stopImmediatePropagation();alert('Turno lavorato su RGLS: indica ingresso e uscita effettivi. Tutte le ore nette sono straordinario.');return;}
   queueMicrotask(()=>{
