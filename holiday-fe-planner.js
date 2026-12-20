@@ -29,8 +29,9 @@ const css=document.createElement('style');
 css.textContent=`
 #monthHead th.umte-festivo,#shiftHead th.umte-festivo{background:#fff0f0!important;color:#b42330!important;box-shadow:inset 0 -2px 0 #dc3949}
 #monthHead th.umte-festivo strong,#shiftHead th.umte-festivo{color:#b42330!important}
-#umte-holiday-planner{margin:12px 0;padding:12px 14px;border:1px solid #d7e3e8;border-radius:10px;background:var(--surface,#fff);font-size:13px}
-#umte-holiday-planner h3{font-size:14px;margin:0 0 5px;color:#143d50}
+#umte-holiday-planner{margin:12px 0;padding:0 14px;border:1px solid #d7e3e8;border-radius:10px;background:var(--surface,#fff);font-size:13px}
+#umte-holiday-planner>summary{display:list-item;list-style-position:inside;cursor:pointer;font-size:1rem;font-weight:800;color:#16485b;padding:13px 0;line-height:1.35}
+#umte-holiday-planner>summary:focus-visible{outline:2px solid #096652;outline-offset:2px}
 #umte-holiday-planner p{margin:5px 0 9px;line-height:1.45;color:#52717c}
 #umte-holiday-planner .umte-holiday-row{display:flex;gap:9px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
 #umte-holiday-planner .umte-holiday-row label{display:grid;gap:4px;font-size:12px;color:#405969;min-width:165px}
@@ -116,9 +117,10 @@ function apply(){
 }
 function init(){
  const panel=$('shiftMonthlyPanel');if(!panel)return;
- root=$('umte-holiday-planner')||create('section');root.id='umte-holiday-planner';
+ if($('umte-holiday-planner'))return;
+ root=create('details');root.id='umte-holiday-planner';
  root.hidden=true;
- root.append(create('h3','Festivi del mese · riconoscimento FE'));
+ root.append(create('summary','Festivi del mese · riconoscimento FE'));
  root.append(create('p','I numeri rossi indicano le festività. Il FE non è automatico: seleziona data e personale quando prepari il mensile. Il 29 giugno è incluso come festività aziendale.'));
  const controls=create('div');controls.className='umte-holiday-row';
  const dateLabel=create('label','Festività');dateControl=create('select');dateLabel.append(dateControl);controls.append(dateLabel);
