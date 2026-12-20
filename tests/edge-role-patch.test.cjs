@@ -223,7 +223,7 @@ test('CT consulta turni e competenze di altri nuclei ma può modificare solo i p
  assert.throws(()=>applyPatch(data,{competencies:[{...view.competencies[0]},{...view.competencies[1],allowances:{line:false}}]},chief),/fuori dalla giurisdizione/);
  assert.throws(()=>applyPatch(data,{competencies:[...view.competencies,{id:'KX',personId:'OP3',date:'2026-11-25'}]},chief),/fuori dalla giurisdizione/);
 });
-test('Corso non iscrive lavoratore in congedo o malattia, ma ammette RGLS per computo straordinario',()=>{
+test('Corso non iscrive lavoratore in congedo o malattia, ma ammette il riposo teorico RGLS',()=>{
  const data=fixture(),owner=user('owner');
  const course={id:'C1',startDate:'2026-11-27',endDate:'2026-11-27',start:'08:00',end:'16:36',personIds:['OP1']};
  data.leaveRequests=[{id:'L1',personId:'OP1',from:'2026-11-27',to:'2026-11-27',status:'approved'}];
@@ -238,10 +238,25 @@ test('Corso non iscrive lavoratore in congedo o malattia, ma ammette RGLS per co
 });
 
 
-test('corso MF sul teorico RGLS genera tutto lo straordinario netto con pausa',()=>{
+test('corso MF e riposi spostati al weekend non generano né alterano competenze',()=>{
+ const data=fixture(),owner=user('owner');
+ const event={id:'C-REST',title:'Corso prova',startDate:'2026-11-27',endDate:'2026-11-30',start:'08:00',end:'16:36',
+  personIds:['OP1'],weekendRests:true,dayShifts:['MF','RGLS','RISE','MF'].map((shiftCode,i)=>({
+   personId:'OP1',date:'2026-11-'+(27+i),before:'RGLS',theoretical:'RGLS',shiftCode,weekendRest:i===1||i===2
+  }))};
+ data.competencies.push({id:'manual',personId:'OP1',date:'2026-11-30',allowances:{travel:true}});
+ const before=JSON.stringify(data.competencies);
+ const next=applyPatch(data,{trainingEvents:[event]},owner);
+ assert.equal(next.trainingEvents[0].dayShifts.length,4);
+ assert.equal(JSON.stringify(next.competencies),before);
+ const edit=applyPatch(next,{trainingEvents:[{...event,title:'Corso modificato'}]},owner);
+ assert.equal(JSON.stringify(edit.competencies),before);
+});
+
+test('turno lavorato M mantenuto su RGLS conserva il conteggio netto con pausa',()=>{
  const data=fixture(),owner=user('owner');
  const event={id:'C-RGLS-1',title:'Corso prova',startDate:'2026-11-27',endDate:'2026-11-27',start:'08:00',end:'16:36',
-  personIds:['OP1'],dayShifts:[{personId:'OP1',date:'2026-11-27',before:'RGLS',theoretical:'RGLS',shiftCode:'MF'}]};
+  personIds:['OP1'],dayShifts:[{personId:'OP1',date:'2026-11-27',before:'RGLS',theoretical:'RGLS',shiftCode:'M',keepShift:true}]};
  const next=applyPatch(data,{trainingEvents:[event]},owner);
  const record=next.competencies.find(x=>x.personId==='OP1'&&x.date==='2026-11-27');
  assert.ok(record,'Competenza straordinario generata');
