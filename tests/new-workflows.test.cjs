@@ -41,13 +41,17 @@ test('Selettore corsi esclude congedo, CR e malattia e conserva disponibilita RG
   assert.match(await p.locator('#coursePeoplePicker').innerText(),/Non disponibile/);
  }finally{await browser.close();}
 });
-test('RGLS 08:00-16:36 contabilizza 7h36 dopo pausa e non altera turno',async()=>{
+test('MF da corso su RGLS non precompila straordinario e orari',async()=>{
  const html='<form id="competenceForm"><select id="competencePerson"><option value="OP1">Uno</option></select><input id="competenceDate" value="2026-11-27"><input id="overtimeStart"><input id="overtimeEnd"><input id="overtimeReason"><label><input type="checkbox" data-allowance="overtime">Straordinario</label></form>';
  const {browser,p}=await page(html,{peopleRecords:people,variations:[],trainingEvents:[{startDate:'2026-11-27',endDate:'2026-11-27',start:'08:00',end:'16:36',personIds:['OP1']}],activities:[]});
  try{
   await p.addScriptTag({path:script('rgls-overtime-ui.js')});
   const calc=await p.evaluate(()=>window.UMTERGLSOvertime.calculate('08:00','16:36'));
   assert.deepEqual({gross:calc.grossMinutes,pause:calc.breakMinutes,net:calc.netMinutes}, {gross:516,pause:60,net:456});
+  await p.locator('#competenceForm').evaluate(e=>e.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  assert.equal(await p.locator('[data-allowance="overtime"]').isChecked(),false);
+  for(const id of ['overtimeStart','overtimeEnd','overtimeReason'])assert.equal(await p.locator('#'+id).inputValue(),'');
+  await p.evaluate(()=>{window.UMTELeave.record=()=>({planned:'RGLS',effective:'M'});window.UMTELeave.state.trainingEvents=[];window.UMTELeave.state.variations=[{personId:'OP1',date:'2026-11-27',shift:'M',actualStart:'08:00',actualEnd:'16:36'}];});
   await p.locator('#competenceForm').evaluate(e=>e.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   assert.equal(await p.locator('[data-allowance="overtime"]').isChecked(),true);
   assert.equal(await p.locator('#overtimeStart').inputValue(),'08:00');
@@ -230,5 +234,21 @@ test('Mansione superiore si registra nel modulo Competenze e conserva l’esport
   await p.addScriptTag({path:script('mansioni-superiori-ui.js')});
   assert.equal(await p.getByRole('button',{name:'Mansioni superiori',exact:true}).count(),0);
   assert.equal(await p.getByRole('button',{name:'Scarica mansioni superiori',exact:true}).count(),1);
+ }finally{await browser.close();}
+});
+
+test('Festivi del mese parte chiuso e mantiene i selezionati alla riapertura',async()=>{
+ const {browser,p}=await page('<section id="shiftMonthlyPanel"><input id="monthPicker" value="2027-01"></section>',{peopleRecords:people,variations:[]});
+ try{
+  await p.addScriptTag({path:script('holiday-fe-planner.js')});
+  const summary=p.locator('#umte-holiday-planner > summary'),box=p.locator('.umte-holiday-people input').first();
+  assert.equal(await summary.isVisible(),true);
+  assert.equal(await box.isVisible(),false);
+  await summary.click();
+  await box.check();
+  await summary.click();
+  assert.equal(await box.isVisible(),false);
+  await summary.click();
+  assert.equal(await box.isChecked(),true);
  }finally{await browser.close();}
 });
