@@ -6,7 +6,7 @@ const vm=require('node:vm');
 
 // Exercise the deployed Edge Function's actual role rules with synthetic records.
 const source=fs.readFileSync(path.join(__dirname,'..','supabase','functions','umte-manager-api','index.ts'),'utf8');
-const start=source.indexOf('const sid=');
+const start=source.indexOf('const rules=(function');
 const end=source.indexOf('const expectedOrigin=',start);
 assert.ok(start>=0&&end>start,'role rules found in Edge Function');
 const rules=source.slice(start,end).replace(/^export /gm,'')+'\nmodule.exports={visibleState,visibleBaseline,applyPatch,permissions};';
@@ -323,4 +323,33 @@ test('CT assegna supporto esterno soltanto con referente concordato nelle note',
  const out=applyPatch(data,{activities:[changed,other]},u);
  assert.ok(out.activities.find(a=>a.id===own.id).people.includes('OP3'));
  assert.equal(out.activities.find(a=>a.id===other.id).title,other.title);
+});
+
+test('amministrativo salva, modifica e rimuove un corso multi-nucleo senza privilegi ordinari di programmazione',()=>{
+ const Client=require('../formazione-regole-energia.js');
+ const data=fixture(),admin=user('administrative'),event={id:'COURSE-TEST',type:'course',title:'Prova',personIds:['OP1','OP3'],startDate:'2027-01-15',endDate:'2027-01-18',start:'08:30',end:'17:06',weekendRests:true};const draft=structuredClone(data);Client.syncActivities(draft,event,data.peopleRecords,'now','test');const patch={activities:draft.activities,trainingEvents:[event],variations:event.personIds.map(personId=>({personId,date:event.startDate,shift:'MF',sourceEventId:event.id,sourceEventType:'course'}))};const next=applyPatch(data,patch,admin);
+ assert.equal(next.trainingEvents.length,1);
+ assert.equal(next.variations.length,2);
+ assert.equal(next.activities.length,data.activities.length+4);
+ assert.equal(next.activities.some(a=>['2027-01-16','2027-01-17'].includes(a.date)),false);
+ const edited={...event,title:'Titolo aggiornato',personIds:['OP1']};
+ const local=structuredClone(next);
+ Client.syncActivities(local,edited,data.peopleRecords,'now','test');
+ const result=applyPatch(next,{trainingEvents:[edited],activities:local.activities},admin);
+ assert.equal(result.activities.length,4);
+ assert.equal(result.activities.at(-1).reference,edited.title);
+ const removed=applyPatch(result,{trainingEvents:[],activities:data.activities},admin);
+ assert.equal(removed.activities.length,2);
+ const protectedState=structuredClone(result);
+ protectedState.activityDiary=[{id:'D',activityId:result.activities.at(-1).id}];
+ assert.throws(()=>applyPatch(protectedState,{trainingEvents:[],activities:data.activities},admin),/rapportino/);
+ const unrelated=structuredClone(patch);
+ unrelated.activities[0].title='Non consentito';
+ assert.throws(()=>applyPatch(data,unrelated,admin),/solo lo stato/);
+ const wrong=structuredClone(patch);
+ wrong.activities.at(-1).people=['OP2'];
+ assert.throws(()=>applyPatch(data,wrong,admin),/non coerente/);
+ assert.throws(()=>applyPatch(data,{activities:draft.activities},admin),/Creazione attività/);
+ const diary=structuredClone(data.activities);diary[0].status='done';
+ assert.equal(applyPatch(data,{activities:diary},admin).activities[0].status,'done');
 });

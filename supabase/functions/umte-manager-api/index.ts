@@ -15,13 +15,16 @@ const rules=(function(root){
   'use strict';
   const clone=x=>JSON.parse(JSON.stringify(x));
   function days(a,b){if(!/^\d{4}-\d{2}-\d{2}$/.test(a||'')||!/^\d{4}-\d{2}-\d{2}$/.test(b||'')||b<a)return[];const start=new Date(a+'T12:00:00Z'),end=new Date(b+'T12:00:00Z');if((end-start)/864e5>370)return[];const out=[];for(let d=start;d<=end;d.setUTCDate(d.getUTCDate()+1))out.push(d.toISOString().slice(0,10));return out;}
+  function courseDates(event){
+    return days(event.startDate,event.endDate).filter(date=>!event.weekendRests||![0,6].includes(new Date(date+'T12:00:00Z').getUTCDay()));
+  }
   function addMonths(date,months){if(!date||!Number.isInteger(+months)||+months<1)return'';const d=new Date(date+'T12:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+Number(months));const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);}
   const activityId=(eventId,personId,date)=>`CF-${eventId}-${personId}-${date}`;
   function historyFor(state,eventId){const ids=new Set(state.activities.filter(a=>a.sourceCourseEventId===eventId).map(a=>a.id));return state.activityDiary.some(d=>ids.has(d.activityId));}
   function syncActivities(state,event,people,now,by){
     const wanted=new Set(),old=state.activities.filter(a=>a.sourceCourseEventId===event.id);let changed=false;
     for(const personId of event.personIds||[]){const p=people.find(p=>String(p.id)===String(personId));if(!p)continue;
-      for(const date of days(event.startDate,event.endDate)){
+      for(const date of courseDates(event)){
         const id=activityId(event.id,String(personId),date);wanted.add(id);const existing=state.activities.find(a=>a.id===id),next={...existing,id,title:`Formazione · ${event.title} · ${p.displayName}`,type:'Formazione',date,shiftCode:(event.dayShifts||[]).find(d=>String(d.personId)===String(personId)&&d.date===date)?.shiftCode||'MF',start:event.start||'08:30',end:event.end||'17:06',nucleus:p.nucleus,team:p.team?'Squadra '+p.team:'',location:event.location||'Sede da confermare',source:'Pianificazione corsi',reference:event.title,trafficCondition:'not_applicable',workPlan:'',linkedAnomalyIds:[],odls:[],people:[String(personId)],roles:[],roleAssignments:{},documents:['TE-D formazione'],status:existing?.status||'ready',notes:event.notes||'',sourceCourseEventId:event.id,trainingPersonId:String(personId),courseCatalogId:event.catalogId||'',createdAt:existing?.createdAt||now,createdBy:existing?.createdBy||by};
         if(!existing){state.activities.push(next);changed=true;}else{const before=JSON.stringify(existing);Object.assign(existing,next);if(JSON.stringify(existing)!==before)changed=true;}
       }
@@ -30,7 +33,7 @@ const rules=(function(root){
     return changed;
   }
   function refreshCompletions(state,event,catalog,now,by){
-    const previous=state.trainingCompletions||[],result=previous.filter(c=>c.eventId!==event.id),item=catalog.find(c=>c.id===event.catalogId),dates=days(event.startDate,event.endDate);
+    const previous=state.trainingCompletions||[],result=previous.filter(c=>c.eventId!==event.id),item=catalog.find(c=>c.id===event.catalogId),dates=courseDates(event);
     for(const personId of event.personIds||[]){
       const sessions=dates.map(date=>{
         const a=state.activities.find(a=>a.id===activityId(event.id,String(personId),date));if(!a)return null;
@@ -173,6 +176,47 @@ export function visibleBaseline(baseline,data,user){
  const out={};for(const key of ["meta","people","rules","safetyRecords","shiftCodes","shiftDefinitions","shiftPeople","shifts","trainingDictionaries","trainingRecords"])if(Object.prototype.hasOwnProperty.call(b,key))out[key]=b[key];
  return out;
 }
+// Rebuild only the activities of edited courses. The administrative role
+// keeps its existing status-only permission for all unrelated activities.
+function administrativeActivities(data,patch,user){
+ const original=data.activities||[],oldCourses=data.trainingEvents||[];
+ const courses=patch.trainingEvents||oldCourses;
+ if(!Array.isArray(courses)||!Array.isArray(patch.activities))throw Error('Elenco corsi o attività non valido');
+ const expected={activities:structuredClone(original),activityDiary:data.activityDiary||[]};
+ const byId=new Map(courses.map(c=>[sid(c.id),c]));
+ if(byId.has('')||byId.size!==courses.length)throw Error('Identificativi corsi non validi');
+ const changed=new Set();
+ for(const previous of oldCourses){
+  const current=byId.get(sid(previous.id));
+  if(same(previous,current))continue;
+  if(Training.historyFor(expected,previous.id))throw Error('Corso con rapportino protetto');
+  if(!current)expected.activities=expected.activities.filter(a=>a.sourceCourseEventId!==previous.id);
+ }
+ for(const event of courses){
+  if(same(event,oldCourses.find(e=>sid(e.id)===sid(event.id))))continue;
+  changed.add(sid(event.id));
+  if(!Array.isArray(event.personIds)||!event.personIds.length)throw Error('Partecipanti corso non validi');
+  for(const pid of event.personIds)for(const date of Training.days(event.startDate,event.endDate)){
+   const existing=original.find(a=>a.id===Training.activityId(event.id,String(pid),date));
+   if(existing&&existing.sourceCourseEventId!==event.id)throw Error('Identificativo attività già utilizzato');
+  }
+  Training.syncActivities(expected,event,data.peopleRecords||[],new Date().toISOString(),user.name||user.email);
+ }
+ const oldIds=new Set(original.map(a=>sid(a.id)));
+ const rows=mergeRows(expected.activities,expected.activities,patch.activities,(r,old)=>{
+  if(!old)throw Error('Creazione attività non consentita al ruolo amministrativo');
+  if(old.sourceCourseEventId&&changed.has(sid(old.sourceCourseEventId))){
+   const copy={...r};
+   if(!oldIds.has(sid(old.id))){copy.createdAt=old.createdAt;copy.createdBy=old.createdBy;}
+   if(Object.keys(copy).length!==Object.keys(old).length||Object.keys(old).some(k=>!same(copy[k],old[k])))throw Error('Attività non coerente con il corso');
+   return;
+  }
+  const after={...r},before={...old};delete after.status;delete before.status;
+  if(!same(after,before)||!['ready','done','published'].includes(r.status))throw Error('Per gli amministrativi è modificabile solo lo stato collegato al rapportino');
+ });
+ const generated=new Map(expected.activities.filter(a=>changed.has(sid(a.sourceCourseEventId))).map(a=>[sid(a.id),a]));
+ return rows.map(a=>generated.get(sid(a.id))||a);
+}
 export function applyPatch(data,patch,user){const next=structuredClone(data),perms=permissions[user.role]||[];for(const [key,value] of Object.entries(patch)){if(key==='auditLog')continue;
  if(key==='medicalDeadlines'){if(user.role!=='owner')throw Error('Operazione non autorizzata: '+key);next[key]=structuredClone(value);continue;}
  if(key==='competencies'){
@@ -237,11 +281,7 @@ export function applyPatch(data,patch,user){const next=structuredClone(data),per
  next[key]=[...existing,...fresh.map(r=>({...r,createdByUserId:user.user_id,createdBy:user.name||user.email,status:'new',assignedTo:'',due:'',createdAt:now,updatedAt:now,updatedBy:user.name||user.email,history:[{id:'CREATED-'+String(r.id),at:now,by:user.name||user.email,action:'Segnalazione registrata',text:''}]}))];continue;
 }
  if(key==='activities'&&user.role==='administrative'){
-  next[key]=mergeRows(data.activities||[],data.activities||[],value,(r,old)=>{
-   if(!old)throw Error('Creazione attività non consentita al ruolo amministrativo');
-   const after={...r},before={...old};delete after.status;delete before.status;
-   if(!same(after,before)||!['ready','done','published'].includes(r.status))throw Error('Per gli amministrativi è modificabile solo lo stato collegato al rapportino');
-  });continue;
+  next[key]=administrativeActivities(data,patch,user);continue;
  }
  if(key==='activities'&&perms.includes('schedulePeopleEvents')&&!perms.includes('activityEdit')){
  const events=patch.trainingEvents||data.trainingEvents||[],old=data.activities||[],ids=new Set((value||[]).map(a=>String(a.id)));
