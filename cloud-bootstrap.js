@@ -545,6 +545,22 @@ function installCourseEditions(){
    html=html.replace("el('courseDialog').showModal();","courseEditions.reset(record);el('courseDialog').showModal();");
    html=html.replace("courseSelection=new Set(ids.map(String));renderCoursePeoplePicker();updateCoursePreview();","courseSelection=new Set(ids.map(String));renderCoursePeoplePicker();updateCoursePreview();courseEditions.refresh();");
   }
+  // Reperibilità facoltativa sul turno MF, anche se generato da un corso.
+  const mfChanges=[
+    ["function standbyTarget(code,mode){const m={G:","function mfStandbyChange(old,record,mode,personId,date,personName,actor){\n    if(record?.effective!=='MF'||!['add','remove'].includes(mode)||old?.sourceLeaveId||(old?.sourceEventId&&old.sourceEventType!=='course')||(old&&old.shift!=='MF'))return {blocked:true};\n    const standby=mode==='add';\n    if(Boolean(record.standby)===standby)return {unchanged:true};\n    const base=old||{personId,personName,date,shift:'MF',actualStart:record.actualStart||'',actualEnd:record.actualEnd||'',reason:record.reason||''};\n    return {item:{...base,standby,updatedAt:new Date().toISOString(),updatedBy:actor}};\n  }\n  function standbyTarget(code,mode){const m={MF:'MF',G:"],
+    ["window.UMTELeave={state,can,","window.UMTELeave={state,can,mfStandbyChange,"],
+    ["start.disabled=end.disabled=isCongedoReperibile;","start.disabled=end.disabled=isCongedoReperibile||!!mode;el('variationReason').readOnly=!!mode;"],
+    ["const e=issue?{level:'red',title:'Congedo con reperibilità'","const e=mode&&code==='MF'?{level:'green',title:mode==='add'?'MF con reperibilità':'MF senza reperibilità',detail:'Turno e orari restano invariati.'}:issue?{level:'red',title:'Congedo con reperibilità'"],
+    ["if(old?.sourceLeaveId||old?.sourceEventId){toast('Giornata collegata a un evento o ferie confermate');return;}const r=window.UMTELeave.record(person.id,date);if(selected===r?.effective){closeModals();return;}const item={...old,personId:person.id","const r=window.UMTELeave.record(person.id,date),mf=selected==='MF'?mfStandbyChange(old,r,mode,person.id,date,person.displayName,currentUser.name):null;if(mf?mf.blocked:old?.sourceLeaveId||old?.sourceEventId){toast('Giornata collegata a un evento o ferie confermate');return;}if(mf?mf.unchanged:selected===r?.effective){closeModals();return;}const item=mf?.item||{...old,personId:person.id"],
+    ["function applyEventVariations(event,plan,existing=null){if(existing)","function applyEventVariations(event,plan,existing=null){\n    const mfFlags=new Set(existing?.id&&event.type==='course'?state.variations.filter(v=>v.sourceEventId===existing.id&&v.shift==='MF'&&v.standby).map(v=>personnelEventKey(v.personId,v.date)):[]);\n    if(existing)"],
+    ["date:item.date,shift:item.after,actualStart:item.actualStart","date:item.date,shift:item.after,...(item.after==='MF'&&mfFlags.has(key)?{standby:true}:{}),actualStart:item.actualStart"],
+    ["const explanation=record.effective==='CR'?","const mfRep=record.effective==='MF'&&record.standby;\n    const explanation=mfRep?'MF con reperibilità':record.effective==='CR'?"],
+    ["if(mode==='team'&&!changed)content=","if(mode==='team'&&!changed&&!mfRep)content="],
+    ["if(mode==='month'&&!changed)content=","if(mode==='month'&&!changed&&!mfRep)content="],
+    ["${record.effective||'—'}</span>${changed&&mode==='team'?","${record.effective||'—'}</span>${mfRep?'<small class=\"mf-rep\">Rep.</small>':''}${changed&&mode==='team'?"]
+  ];
+  for(const [before,after] of mfChanges)html=html.replaceAll(before,()=>after);
+  html=html.replace(/(mobile-shift-cards|rgls-overtime-ui|shift-bulk-selection)\.js\?v=[\w-]+/g,'$1.js?v=20261222-mf-rep-1');
   document.open();document.write(html);document.close();
 }
 

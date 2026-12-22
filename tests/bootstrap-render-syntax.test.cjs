@@ -51,6 +51,28 @@ test('authenticated bootstrap produces complete, syntactically valid application
  assert.equal(previousCode('M','RISE'),undefined);
  assert.equal(previousCode('N','RISE'),undefined);
  assert.equal(coursePlan('N','M')[0].after,'MF');
+ const mfLogic=rendered.slice(rendered.indexOf('function mfStandbyChange('),rendered.indexOf('function updateVariationEvaluation('));
+ const {mfStandbyChange,standbyTarget}=vm.runInNewContext(mfLogic+';({mfStandbyChange,standbyTarget})');
+ assert.equal(standbyTarget('MF','add'),'MF');
+ assert.equal(standbyTarget('MF','remove'),'MF');
+ const mfRow={personId:'A',date:'2027-01-12',shift:'MF',sourceEventId:'C1',sourceEventType:'course',actualStart:'08:15',actualEnd:'16:51',reason:'Corso'};
+ const mfRecord={effective:'MF',standby:false};
+ const on=mfStandbyChange(mfRow,mfRecord,'add').item;
+ for(const k of Object.keys(mfRow))assert.equal(on[k],mfRow[k]);
+ assert.equal(on.standby,true);
+ assert.equal(mfStandbyChange(on,{effective:'MF',standby:true},'add').unchanged,true);
+ assert.equal(mfStandbyChange(on,{effective:'MF',standby:true},'remove').item.standby,false);
+ assert.equal(mfStandbyChange({...mfRow,sourceLeaveId:'L'},mfRecord,'add').blocked,true);
+ assert.equal(mfStandbyChange({...mfRow,sourceEventType:'visit'},mfRecord,'add').blocked,true);
+ const bulkSource=fs.readFileSync(path.join(root,'shift-bulk-selection.js'),'utf8');
+ const batch=vm.runInNewContext(bulkSource.slice(bulkSource.indexOf('const standbyMap='),bulkSource.indexOf('const eligible='))+bulkSource.slice(bulkSource.indexOf('function standbyBatch('),bulkSource.indexOf('function updatePreview('))+';standbyBatch',{
+  state:{variations:[mfRow]},api:{record:id=>id==='A'?mfRecord:{effective:'G'},mfStandbyChange},normalize:x=>x,personName:x=>x,eligible:()=>true,shared:{user:{name:'Test'}}
+ });
+ const mixed=batch(['A','B'].map(personId=>({personId,date:mfRow.date})),'add');
+ assert.equal(mixed.changed,2);
+ assert.equal(mixed.next[0].standby,true);
+ assert.equal(mixed.next[0].sourceEventId,'C1');
+ assert.equal(mixed.next[1].shift,'GR');
  let count=0;
  for(const match of rendered.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
   if(!match[1].trim())continue;

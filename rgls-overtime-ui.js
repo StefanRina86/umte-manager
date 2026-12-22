@@ -71,6 +71,7 @@ function registerVariationOvertime(){
  form.addEventListener('submit',e=>{
   const pid=String($('variationPerson')?.value||''),date=$('variationDate')?.value,
     shift=String($('variationShift')?.value||'').toUpperCase();
+  if($('variationStandby')?.value&&api.record?.(pid,date)?.effective==='MF')return;
   if(!pid||!date||String(api.record?.(pid,date)?.planned||'').toUpperCase()!=='RGLS')return;
   const absence=new Set(['RGLS','RISE','RGLSR','FE','C','CR','MM','MF0','AS','ASP','CP','CS','H','PF','PS','PL','RFS']);
   if(absence.has(shift)||courseRestMoved(pid,date,shift))return;

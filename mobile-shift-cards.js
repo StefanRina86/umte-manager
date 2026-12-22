@@ -110,11 +110,12 @@
     const exception=cell.querySelector('.exception-note');
     const changed=codeNode?.classList.contains('changed')||Boolean(exception);
     if(changed&&!same)day.classList.add('changed');
-    if(['P','MIR','M1','RGLSR','CR','GR','RISER','FER'].includes(code)||codeNode?.classList.contains('festive-standby'))day.classList.add('mobile-standby');
-    const status=exception?.textContent?.trim()||(changed?'Variato':'');
+    const mfRep=code==='MF'&&!!cell.querySelector('.mf-rep');
+    if(mfRep||['P','MIR','M1','RGLSR','CR','GR','RISER','FER'].includes(code)||codeNode?.classList.contains('festive-standby'))day.classList.add('mobile-standby');
+    const status=mfRep?'Rep.':exception?.textContent?.trim()||(changed?'Variato':'');
     day.append(text('span',weekdayFormat.format(date)),text('strong',code));
     if(status)day.append(text('small',status));
-    const description=code==='CR'?'congedo con reperibilità':code;
+    const description=mfRep?'MF con reperibilità':code==='CR'?'congedo con reperibilità':code;
     day.setAttribute('aria-label',name+', '+fullDateFormat.format(date)+': '+description+(changed?', variazione':''));
     day.addEventListener('click',()=>cell.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));
     days.append(day);

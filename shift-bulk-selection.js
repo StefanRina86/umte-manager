@@ -117,7 +117,7 @@
   for(const item of draft){const result=evaluations.find(entry=>String(entry.target.personId)===String(item.personId)&&entry.target.date===item.date)?.result||{level:'green',detail:'Modifica multipla'};item.level=result.level;item.detail=result.detail;}
   return{next:[...remaining,...draft],draft,evaluations,removed:targets.length-draft.length};
  }
- const standbyMap={G:'GR',RISE:'RISER',RGLS:'RGLSR',FE:'FER',C:'CR'};
+ const standbyMap={MF:'MF',G:'GR',RISE:'RISER',RGLS:'RGLSR',FE:'FER',C:'CR'};
  const standbyReverse=Object.fromEntries(Object.entries(standbyMap).map(([a,b])=>[b,a]));
  const eligible=id=>people().some(x=>String(x.id)===String(id));
  const flag=document.createElement('select');flag.id='bulkStandby';flag.innerHTML='<option value="">Modifica turno normalmente</option><option value="add">Aggiungi reperibilità mantenendo il turno</option><option value="remove">Rimuovi reperibilità mantenendo il turno</option>';
@@ -127,8 +127,14 @@
   for(const t of targets){
    const r=api.record(t.personId,t.date),old=normalize(r?.effective),shift=mode==='add'?(standbyMap[old]|| (standbyReverse[old]?old:'')):(standbyReverse[old]||old);
    if(!eligible(t.personId)||!r||!shift){blocked.push(personName(t.personId)+' · '+t.date+': turno o profilo non compatibile');continue;}
-   if(shift===old)continue;
    const i=next.findIndex(v=>String(v.personId)===String(t.personId)&&v.date===t.date),existing=next[i];
+   if(old==='MF'){
+    const change=api.mfStandbyChange(existing,r,mode,t.personId,t.date,personName(t.personId),shared.user.name);
+    if(change.blocked)blocked.push(personName(t.personId)+' · '+t.date+': giornata vincolata');
+    if(change.item){if(i>=0)next[i]=change.item;else next.push(change.item);changed++;}
+    continue;
+   }
+   if(shift===old)continue;
    if(existing?.sourceLeaveId||existing?.sourceEventId|| (shift==='CR'&&api.congedoReperibilitaIssue(t.personId,t.date))){blocked.push(personName(t.personId)+' · '+t.date+': giornata vincolata');continue;}
    const item={...existing,personId:t.personId,personName:personName(t.personId),date:t.date,shift,actualStart:existing?.actualStart||r.actualStart||'',actualEnd:existing?.actualEnd||r.actualEnd||'',reason:existing?.reason||r.reason||'',updatedAt:new Date().toISOString(),updatedBy:shared.user.name};
    if(i>=0)next[i]=item;else next.push(item);changed++;
