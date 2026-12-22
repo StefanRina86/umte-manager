@@ -30,6 +30,27 @@ test('authenticated bootstrap produces complete, syntactically valid application
  assert.match(rendered,/id="adminAbilityQuick"/,'simplified acquisition form is rendered');
  assert.match(rendered,/standby-badge/,'standby badge is rendered');
  assert.ok(!rendered.includes('Warning: truncated output'),'tool output must never become source code');
+ const planSource=rendered.slice(rendered.indexOf('function adjacentRestProposals('),rendered.indexOf('function buildMedicalPlan('));
+ const coursePlan=(before,previous,dates=['2027-01-12'],variations=[],keep=false)=>{
+  const build=vm.runInNewContext(planSource+';buildCoursePlan',{
+   state:{variations},source:{rules:{dailyRestHours:11}},workCodes:new Set(['M','N','MI','MF']),
+   parseDate:d=>new Date(d+'T12:00Z'),inclusiveDates:()=>dates,
+   offsetIso:(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10),
+   personnelEventKey:(id,date)=>id+'|'+date,
+   appointmentBounds:date=>({start:Date.parse(date),end:Date.parse(date)+7200000}),shiftBounds:(date)=>({start:Date.parse(date),end:Date.parse(date)+(keep?3:1)*3600000}),
+   shiftContextForEvent:(id,date)=>{const shift=date===dates[0]?before:date<dates[0]?previous:'RISE';return {base:{},effective:shift,planned:shift}}
+  });
+  return build({startDate:dates[0],endDate:dates.at(-1),personIds:['A'],title:'Corso',turnPolicy:keep?'keep':'mf'}).proposals;
+ };
+ const previousCode=(...args)=>coursePlan(...args).find(x=>x.date==='2027-01-11')?.after;
+ assert.equal(previousCode('N','M'),'MI');
+ assert.equal(previousCode('N','M',['2027-01-12','2027-01-13']),'MI');
+ assert.equal(previousCode('N','M',undefined,[],true),undefined);
+ assert.equal(previousCode('N','M',undefined,[{personId:'A',date:'2027-01-11',shift:'C'}]),undefined);
+ assert.equal(previousCode('N','M',undefined,[{personId:'A',date:'2027-01-11',shift:'M',sourceEventId:'OTHER'}]),undefined);
+ assert.equal(previousCode('M','RISE'),undefined);
+ assert.equal(previousCode('N','RISE'),undefined);
+ assert.equal(coursePlan('N','M')[0].after,'MF');
  let count=0;
  for(const match of rendered.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)){
   if(!match[1].trim())continue;
