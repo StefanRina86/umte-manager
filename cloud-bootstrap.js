@@ -395,6 +395,155 @@ async function open(){
     ["event.dayShifts.every(d=>d.keepShift)","event.dayShifts.every(d=>d.keepShift||d.weekendRest)"]
   ];
   for(const [before,after] of courseEdits)html=html.replaceAll(before,()=>after);
+function installCourseEditions(){
+ const form=el('courseForm'),first=el('courseStartDate'),last=el('courseEndDate'),endLabel=last.closest('label');
+ const panel=document.createElement('section');
+ panel.id='courseEditions';
+ panel.innerHTML=`<div class="edition-bar"><strong>Edizioni</strong><button type="button" class="button secondary" id="addEdition">+ Aggiungi edizione</button></div>
+ <div id="editionList"></div><div class="edition-bar"><strong id="editionHeading"></strong><button type="button" id="removeEdition">Rimuovi edizione</button></div>
+ <div class="edition-mode" role="group" aria-label="Durata corso"><button type="button" id="oneDayCourse">Un giorno</button><button type="button" id="manyDayCourse">Più giorni</button></div>
+ <div id="editionError" role="alert"></div>`;
+ const style=document.createElement('style');
+ style.textContent=`
+ #courseEditions{grid-column:1/-1;min-width:0;border-top:1px solid #d5e4e6;padding-top:10px}
+ #courseEditions .edition-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+ #courseEditions button{font:inherit;font-weight:650;cursor:pointer;min-height:42px}
+ #courseEditions #removeEdition{border:0;background:transparent;color:#a42c38}
+ #courseEditions [hidden],#courseForm label.edition-hide{display:none!important}
+ #editionList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px;margin-bottom:10px}
+ #editionList button,.edition-mode button{border:1px solid #c5d8dc;border-radius:9px;color:#164356;background:white;padding:8px}
+ #editionList button{white-space:normal;text-align:left;overflow-wrap:anywhere}
+ #editionList small{display:block;font-weight:500;line-height:1.45;margin-top:3px}
+ #courseEditions button[aria-pressed=true]{background:#e2f5ef;color:#075647;border-color:#228372;box-shadow:inset 0 0 0 1px #228372}
+ .edition-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:380px}
+ #editionError:not(:empty){padding:10px;color:#922036;background:#fff2ef;margin-top:8px}
+ #courseForm .edition-people{color:#106459;font-weight:650;margin-bottom:8px;overflow-wrap:anywhere}
+ #courseForm input[type=date]{min-width:0;max-width:100%;box-sizing:border-box}`;
+ document.head.append(style);
+ const title=el('courseTitle').closest('label');
+ title.style.gridColumn='1/-1';title.after(panel);
+ const selected=document.createElement('div');selected.className='edition-people';el('coursePeoplePicker').before(selected);
+ const fields=['courseStartDate','courseEndDate','courseStartTime','courseEndTime','courseLocation','courseNotes','courseTurnPolicy'];
+ const submit=form.querySelector('button[type=submit]');
+ let items=[],index=0,single=true,editing=false;
+ const short=date=>date?date.split('-').reverse().join('/'):'Scegli data';
+ const names=ids=>ids.map(id=>personMap.get(String(id))?.displayName||id).join(', ');
+ function snapshot(){
+  if(single)last.value=first.value;
+  return {single,fields:Object.fromEntries(fields.map(k=>[k,el(k).value])),ids:[...courseSelection],choices:{...courseTurnChoices}};
+ }
+ function refresh(){
+  if(!items.length)return;
+  last.min=first.value;
+  items[index]=snapshot();
+  selected.textContent=courseSelection.size?'Selezionati ('+courseSelection.size+') · '+names([...courseSelection]):'Seleziona i partecipanti di questa edizione';
+  el('editionHeading').textContent=items.length>1?'Edizione '+(index+1)+' di '+items.length:'Durata';
+  el('removeEdition').hidden=items.length===1;
+  el('addEdition').hidden=editing;
+  el('editionList').replaceChildren();
+  if(items.length>1)items.forEach((row,i)=>{
+   const b=document.createElement('button'),small=document.createElement('small');
+   b.type='button';b.setAttribute('aria-pressed',String(i===index));
+   b.textContent=(i+1)+' · '+short(row.fields.courseStartDate)+(row.single?'':' – '+short(row.fields.courseEndDate));
+   small.textContent=row.ids.length?names(row.ids):'Nessun partecipante';
+   b.append(small);b.onclick=()=>{items[index]=snapshot();show(i);};el('editionList').append(b);
+  });
+  submit.textContent=items.length>1?'Controlla e salva '+items.length+' edizioni':'Controlla e salva';
+ }
+ function mode(value){
+  single=value;
+  first.closest('label').firstChild.textContent=single?'Data corso':'Dal';
+  endLabel.classList.toggle('edition-hide',single);
+  last.disabled=single;last.required=!single;
+  if(single||!last.value||last.value<first.value)last.value=first.value;
+  last.min=first.value;
+  el('oneDayCourse').setAttribute('aria-pressed',String(single));
+  el('manyDayCourse').setAttribute('aria-pressed',String(!single));
+ }
+ function show(i){
+  index=i;const row=items[i];
+  for(const k of fields)el(k).value=row.fields[k];
+  courseSelection=new Set(row.ids);courseTurnChoices={...row.choices};
+  el('coursePersonSearch').value='';el('courseNucleus').value='';
+  mode(row.single);if(!single)last.value=row.fields.courseEndDate;
+  el('editionError').textContent='';renderCoursePeoplePicker();updateCoursePreview();refresh();
+ }
+ function reset(record){
+  items=[];editing=!!record;index=0;mode(first.value===last.value);
+  items=[snapshot()];el('editionError').textContent='';refresh();
+ }
+ el('oneDayCourse').onclick=()=>{mode(true);updateCoursePreview();refresh();};
+ el('manyDayCourse').onclick=()=>{mode(false);updateCoursePreview();refresh();};
+ first.addEventListener('input',()=>{mode(single);refresh();});
+ first.addEventListener('change',()=>mode(single),true);
+ form.addEventListener('change',refresh);
+ el('addEdition').onclick=()=>{
+  if(editing)return;
+  const previous=items[index]=snapshot();
+  items.push({single:previous.single,fields:{...previous.fields,courseStartDate:'',courseEndDate:''},ids:[],choices:{}});
+  show(items.length-1);first.focus();
+ };
+ el('removeEdition').onclick=()=>{
+  if(items.length<2||!confirm('Rimuovere l’edizione '+(index+1)+' dalla bozza?'))return;
+  items.splice(index,1);show(Math.min(index,items.length-1));
+ };
+ function fail(message){
+  const box=el('editionError');box.textContent='Edizione '+(index+1)+' · '+message;box.scrollIntoView({block:'center'});
+ }
+ function save(event){
+  event.preventDefault();
+  if(!can('schedulePeopleEvents'))return;
+  items[index]=snapshot();
+  const active=index,batch=[],occupied=new Map(),stamp=Date.now();
+  for(let i=0;i<items.length;i++){
+   show(i);
+   const draft=courseDraft(),existing=existingEventById(draft.id,'course');
+   if(!existing)draft.id='COURSE-'+stamp+(items.length>1?'-'+(i+1):'');
+   if(!draft.title)return fail('Scegli un corso o inserisci il titolo.');
+   if(!draft.startDate||!draft.endDate||draft.endDate<draft.startDate)return fail('Controlla le date.');
+   if(!single&&draft.startDate===draft.endDate)return fail('Scegli una data finale successiva oppure “Un giorno”.');
+   if(!draft.personIds.length)return fail('Seleziona almeno un partecipante.');
+   if(!(updateCourseDuration()>0))return fail('Controlla gli orari.');
+   const error=window.UMTETraining?.validateCourse(draft,existing);
+   if(error)return fail(error);
+   const plan=updateCoursePreview();
+   if(!plan?.days.some(d=>!d.weekendRest))return fail('Serve almeno una giornata dal lunedì al venerdì.');
+   if(plan.days.length!==draft.personIds.length*inclusiveDates(draft.startDate,draft.endDate).length)return fail('Calendario incompleto per le date selezionate.');
+   for(const row of [...plan.days,...plan.proposals]){
+    const key=personnelEventKey(row.personId,row.date);
+    if(occupied.has(key)&&occupied.get(key)!==i)return fail(names([row.personId])+' · '+short(row.date)+' già coinvolto nell’edizione '+(occupied.get(key)+1)+'. Controlla anche i riposi adiacenti.');
+    occupied.set(key,i);
+   }
+   batch.push({draft,existing,plan});
+  }
+  show(active);
+  const review=batch.map(({draft:d,plan:p},i)=>{
+   const period=short(d.startDate)+(d.startDate===d.endDate?'':' – '+short(d.endDate));
+   const changes=[...p.days.filter(x=>x.keepShift).map(x=>({...x,after:x.shiftCode})),...p.proposals];
+   return [String(i+1)+'. '+period+' · '+d.start+'–'+d.end+' · '+(d.location||'Sede da confermare'),...changes.map(x=>names([x.personId])+' · '+short(x.date)+' · '+(x.before===x.after?'mantiene '+x.after:(x.before||'—')+' → '+x.after)),...p.warnings.map(x=>'Attenzione · '+x)].join('\n');
+  }).join('\n\n');
+  if(!confirm('Confermi '+batch[0].draft.title+'?\n\n'+review))return;
+  const now=new Date().toISOString();
+  for(const {draft,existing,plan} of batch){
+   const record={...draft,dayShifts:plan.days,createdAt:existing?.createdAt||now,createdBy:existing?.createdBy||currentUser.name,updatedAt:now,updatedBy:currentUser.name};
+   applyEventVariations(record,plan,existing);
+   state.trainingEvents=state.trainingEvents.filter(x=>String(x.id)!==String(record.id));
+   state.trainingEvents.push(record);
+   window.UMTETraining?.afterCourseSave(record,existing);
+  }
+  adminAudit('Corsi',editing?'Modifica':'Inserimento',batch.map(({draft:d})=>d.title+' · '+d.personIds.length+' partecipanti · '+d.startDate+'/'+d.endDate+' · '+d.start+'-'+d.end).join(' | '));
+  persist();closeModals();renderAll();toast(batch.length===1?'Salvataggio del corso…':'Salvataggio di '+batch.length+' edizioni…');
+ }
+ form.addEventListener('submit',save);
+ return {reset,refresh};
+}
+  const courseSubmitStart=html.indexOf("el('courseForm').addEventListener('submit'");
+  const courseSubmitEnd=html.indexOf("el('deleteCourse').addEventListener('click'",courseSubmitStart);
+  if(courseSubmitStart>=0&&courseSubmitEnd>courseSubmitStart){
+   html=html.slice(0,courseSubmitStart)+installCourseEditions.toString()+"\n  const courseEditions=installCourseEditions();\n  "+html.slice(courseSubmitEnd);
+   html=html.replace("el('courseDialog').showModal();","courseEditions.reset(record);el('courseDialog').showModal();");
+   html=html.replace("courseSelection=new Set(ids.map(String));renderCoursePeoplePicker();updateCoursePreview();","courseSelection=new Set(ids.map(String));renderCoursePeoplePicker();updateCoursePreview();courseEditions.refresh();");
+  }
   document.open();document.write(html);document.close();
 }
 

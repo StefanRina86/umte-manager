@@ -252,3 +252,45 @@ test('Festivi del mese parte chiuso e mantiene i selezionati alla riapertura',as
   assert.equal(await box.isChecked(),true);
  }finally{await browser.close();}
 });
+
+test('Corso amministrativo: giornata singola e seconda edizione su più giorni in una sola conferma',async()=>{
+ const app=fs.readFileSync(script('app.html'),'utf8'),boot=fs.readFileSync(script('cloud-bootstrap.js'),'utf8');
+ const html=app.slice(app.indexOf('<form id="courseForm"'),app.indexOf('</form>',app.indexOf('<form id="courseForm"'))+7);
+ const {browser,p}=await page(html,{peopleRecords:people,activities:[],variations:[]},'administrative');
+ try{
+  const install=boot.slice(boot.indexOf('function installCourseEditions()'),boot.indexOf('const courseSubmitStart='));
+  const line=start=>app.split('\n').find(x=>x.trim().startsWith(start));
+  const controls=line("el('courseNucleus').addEventListener");
+  await p.addScriptTag({content:[
+   "const el=id=>document.getElementById(id),source={people:window.UMTELeave.state.peopleRecords},personMap=new Map(source.people.map(p=>[p.id,p])),escapeHtml=String,comparePersonnelRows=()=>0,minutes=t=>+t.slice(0,2)*60 + +t.slice(3);",
+   "let courseSelection=new Set(),courseTurnChoices={},state={trainingEvents:[]},currentUser={name:'Test'}; window.saves=0;window.confirm=()=>true;",
+   "const can=()=>true,existingEventById=()=>null,personnelEventKey=(id,d)=>id+'|'+d,applyEventVariations=()=>{},adminAudit=()=>{},persist=()=>{window.saved=state.trainingEvents;window.saves++},closeModals=()=>{},renderAll=()=>{},toast=()=>{};",
+   "const inclusiveDates=(a,b)=>{const dates=[];for(let x=Date.parse(a);x<=Date.parse(b);x+=86400000)dates.push(new Date(x).toISOString().slice(0,10));return dates};",
+   "function updateCoursePreview(){updateCourseDuration();const d=courseDraft();return {days:d.personIds.flatMap(personId=>inclusiveDates(d.startDate,d.endDate).map(date=>({date,personId}))),proposals:[],warnings:[]}}",
+   line('function courseDraft()'),line('function renderCoursePeoplePicker()'),line('function updateCourseDuration()'),controls,install,
+   "el('courseTitle').value='Prova';renderCoursePeoplePicker();const editions=installCourseEditions();editions.reset(null);"
+  ].join('\n')});
+  assert.equal(await p.locator('#courseEndDate').isVisible(),false);
+  await p.fill('#courseStartDate','2027-01-11');
+  await p.locator('#coursePeoplePicker input[value=OP1]').check();
+  await p.click('#addEdition');
+  await p.click('#manyDayCourse');
+  await p.fill('#courseStartDate','2027-01-11');
+  await p.fill('#courseEndDate','2027-01-13');
+  await p.locator('#coursePeoplePicker input[value=OP1]').check();
+  await p.click('#courseForm button[type=submit]');
+  assert.match(await p.textContent('#editionError'),/edizione 1/);
+  assert.equal(await p.evaluate(()=>window.saves),0);
+  await p.fill('#courseStartDate','2027-01-12');
+  await p.locator('#coursePeoplePicker input[value=OP1]').uncheck();
+  await p.locator('#coursePeoplePicker input[value=OP2]').check();
+  await p.locator('#editionList button').first().click();
+  assert.equal(await p.locator('#coursePeoplePicker input[value=OP1]').isChecked(),true);
+  await p.click('#courseForm button[type=submit]');
+  const [count,rows]=await p.evaluate(()=>[window.saves,window.saved]);
+  assert.equal(count,1);
+  assert.equal(rows.length,2);
+  assert.notEqual(rows[0].id,rows[1].id);
+  assert.deepEqual(rows.map(x=>[x.title,x.startDate,x.endDate,x.personIds]),[['Prova','2027-01-11','2027-01-11',['OP1']],['Prova','2027-01-12','2027-01-13',['OP2']]]);
+ }finally{await browser.close();}
+});
