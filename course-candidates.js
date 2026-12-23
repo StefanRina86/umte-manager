@@ -3,7 +3,29 @@
  'MI.EN.OP':[[]],'MI.EN.QP.OP/AV-AC':[['MI.EN.OP']], 'MI.EN.QP.OP/DIA':[['MI.EN.OP@12e']], 'MI.EN.QP.OP/LC':[['MI.EN.OP@6e']], 'MI.EN.QP.OP/SSE':[['MI.EN.OP@6e']], 'MI.EN.QP.OP/LC 25 kV':[['MI.EN.QP.OP/LC']], 'MI.EN.QP.OP/SSE 25 kV':[['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/CONFINE':[['MI.EN.QP.OP/LC'],['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/CONF. DOTE':[['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/LP':[['MI.EN.QP.OP/LC'],['MI.EN.QP.OP/SSE']], 'MI.EN.QP.OP/LFM-MT-GAL':[['MI.EN.OP@6e'],['MI.IS.MAN']], 'MI.EN.QP.MAN/LC':[['MI.EN.QP.OP/LC@6']], 'MI.EN.QP.MAN/SSE':[['MI.EN.QP.OP/SSE@6']], 'MI.EN.DOTE':[[]], 'MI.EN.QP/DOTE 25kV':[['MI.EN.DOTE']], 'MI.EN.QP/DPRET':[['MI.EN.DOTE'],['MI.EN.QP.OP/SSE']], 'MI.OPC.QP.OP/Guida MDO':[['MI.ARM.OP'],['MI.EN.OP'],['MI.IS.OP'],['MI.TLC.OP']], 'MI.OPC.QP.OP/Guida MDO TE':[['MI.OPC.QP.OP/Guida MDO']], 'MI.OPC.QP.OP/METT':[['MI.ARM.OP'],['MI.IS.OP'],['MI.TLC.OP']], 'MI.OPC.QP.OP/METT 25kV':[['MI.OPC.QP.OP/METT']], 'MI.OPC.OP':[['MI.ARM.OP@6e'],['MI.EN.QP.OP/LC'],['MI.EN.QP.OP/SSE'],['MI.EN.QP.OP/LFM-MT-GAL'],['MI.IS.MAN'],['MI.TLC.OP@9t']], 'MI.OPC.OP/SIPAC':[['MI.OPC.OP@6']], 'MI.OPC.OP/Confini':[['MI.OPC.OP']], 'MI.OPC.OP/ Dispositivi di emergenza':[['MI.OPC.OP']], 'MI.OPC.QP.OP/T.T. Base':[['MI.OPC.OP','MI.OPC.QP.OP/METT']], 'MI.OPC.QP.OP/T.T. Base 25 kV':[['MI.OPC.OP','MI.OPC.QP.OP/METT 25kV']], 'MI.OPC.QP.OP/Scorta MDO':[['MI.OPC.OP']], 'MI.OPC.QP.OP/Scorta MDO Confini':[['MI.OPC.QP.OP/Scorta MDO']], 'MI.OPC.QP.OP/Scorta MDO TE':[['MI.OPC.QP.OP/Scorta MDO']], 'MI.OPC.QP.OP/Gestore TWS':[['MI.OPC.OP']], 'MI.OPC.QP.OP/Progettista TWS':[['MI.OPC.QP.OP/Gestore TWS']], 'MI.CEI':[[]]};
  const dateOk=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T12:00Z').toISOString().slice(0,10)===d;
  const plus=(d,m)=>{const [y,mo,day]=d.split('-').map(Number),x=new Date(Date.UTC(y,mo-1+m,1,12));x.setUTCDate(Math.min(day,new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate()));return x.toISOString().slice(0,10);};
- function evaluate(person,code,asOf,Q,validityState){
+ const normalized=v=>String(v||'').normalize('NFKC').trim().toUpperCase().replace(/\s+/g,' ');
+ const dateLabel=d=>d.split('-').reverse().join('/');
+ // An existing qualification record is mandatory. A passed final exam or specific
+ // historical maintenance record supplies dated evidence of possession, not an official certificate date.
+ function possessionEvidence(person,c,rr,training){
+  const explicit=rr.map(v=>v.acquiredOn).filter(dateOk).sort();
+  if(explicit.length)return {date:explicit[0],source:'conseguimento registrato'};
+  if(!rr.length)return null;
+  const code=normalized(c),exam=[],maintenance=[];
+  for(const record of training||[]){
+   if(String(record.personId)!==String(person.id)||!dateOk(record.to))continue;
+   const title=normalized(record.title),kind=normalized(record.kind),outcome=normalized(record.outcome);
+   const exactFinal=title.startsWith(code+'_TP_');
+   const historicLC=code==='MI.EN.QP.OP/LC'&&title==='RUOLO OPERATORE ENERGIA CONTESTO OPERATIVO LINEA DI CONTATTO_TIROCINIO';
+   if((exactFinal||historicLC)&&kind==='ESAME'&&outcome==='IDONEO')exam.push(record.to);
+   // LC-specific MC, not generic EN training, is a conservative "possessed by" date.
+   if(code==='MI.EN.QP.OP/LC'&&title.startsWith('MI_EN_LC_MANTENIMENTO_COMPETENZE_')&&kind==='EDIZIONE'&&outcome==='FREQUENT. CON SUCCESSO')maintenance.push(record.to);
+  }
+  if(exam.length)return {date:exam.sort()[0],source:'esame finale di tirocinio idoneo (libretto formativo)'};
+  if(maintenance.length)return {date:maintenance.sort()[0],source:'MC LC storico (libretto formativo; possesso già documentato)'};
+  return null;
+ }
+ function evaluate(person,code,asOf,Q,validityState,training=[]){
   if(person.active===false)return {state:'excluded',reason:'Non in servizio'};
   const matches=(a,b)=>Q.matches(a,b);
   const records=c=>(person.validities||[]).filter(v=>matches(v.code,c));
@@ -15,16 +37,19 @@
    if(c==='MI.OPC.QP.OP/METT'&&owned('MI.EN.OP'))rr=rr.concat(records('MI.EN.OP'));
    if(!owned(c)&&!(c==='MI.OPC.QP.OP/METT'&&owned('MI.EN.OP')))return [2,'Manca '+c];
    if(rr.some(v=>validityState(v,asOf)==='expired'))return [2,'Scaduta/KO: '+c];
-   if(!rr.some(v=>['valid','expiring'].includes(validityState(v,asOf))))return [1,'Validità formale non completa: '+c];
+   let evidence='';
    if(term){
     const months=parseInt(term,10);
     if(term.endsWith('t'))return [1,'Anzianità del contesto TLC non documentata'];
-    const field=term.endsWith('e')?'documentedExerciseSince':'acquiredOn';
-    const ds=rr.map(v=>v[field]).filter(dateOk).sort();
-    if(!ds.length)return [1,months+' mesi di '+(term.endsWith('e')?'esercizio documentato':'possesso')+' non attestati: '+c];
-    if(plus(ds[0],months)>asOf)return [2,'Requisito temporale non maturato: '+c+' (dal '+plus(ds[0],months)+')'];
+    const exercise=term.endsWith('e'),ds=exercise?rr.map(v=>v.documentedExerciseSince).filter(dateOk).sort():[];
+    const proof=exercise?(ds.length?{date:ds[0],source:'esercizio documentato'}:null):possessionEvidence(person,c,rr,training);
+    if(!proof)return [1,months+' mesi di '+(exercise?'esercizio documentato':'possesso')+' non attestati: '+c];
+    const mature=plus(proof.date,months);
+    evidence=c+' · '+proof.source+': '+dateLabel(proof.date)+' · '+months+' mesi dal '+dateLabel(mature);
+    if(mature>asOf)return [2,'Requisito temporale non maturato: '+evidence];
    }
-   return [0,c];
+   if(!rr.some(v=>['valid','expiring'].includes(validityState(v,asOf))))return [1,'Validità formale non completa: '+(evidence||c)];
+   return [0,evidence||c];
   }
   const scores=options.map(group=>{const rs=group.map(req);return{score:Math.max(0,...rs.map(x=>x[0])),reason:rs.map(x=>x[1]).join(' · ')}}).sort((a,b)=>a.score-b.score);
   const best=scores[0];
@@ -32,7 +57,7 @@
  }
  const cidRank=p=>{const s=String(p.id??'').trim();return /^\d+$/.test(s)&&Number.isSafeInteger(Number(s))&&Number(s)>0?Number(s):Infinity;};
  const sort=(a,b)=>{const da=cidRank(a.person),db=cidRank(b.person);return (da===db?0:da-db)||String(a.person.displayName).localeCompare(String(b.person.displayName),'it');};
- return {evaluate,sort,dateOk,rules};
+ return {evaluate,sort,dateOk,rules,possessionEvidence};
 })();})(typeof window==='undefined'?globalThis:window);
 
 (function(){
@@ -82,17 +107,20 @@
   if(next!==key){selected.clear();key=next;}
   count();
   table.replaceChildren();const p=N.find(course.value);if(!p||!E.dateOk(date.value)){info.textContent='Scegli il corso e la data per ottenere la preselezione.';counts.textContent='';return;}
-  info.textContent='Propedeuticità: '+p.prerequisitesText+' · Preselezione professionale; requisiti generali, sanitari, titoli di studio e ammissione formale spettano alla struttura competente (SAMAC Parte Comune III.2).';
-  const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)&&(!profile.value||x.qualification===profile.value)).map(person=>({person,...E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d))})).sort(E.sort);
+  info.textContent='Propedeuticità: '+p.prerequisitesText+' · Preselezione professionale basata su abilitazioni e libretto formativo. Le date storiche documentano il possesso, non sostituiscono attestati o ammissione formale (SAMAC Parte Comune III.2).';
+  const imported=window.UMTE_DATA?.loadTraining?.()||window.UMTE_DATA?.trainingRecords||[];
+  const byPerson=new Map();for(const record of [...imported,...(api.state.trainingCompletions||[])]){const k=String(record.personId);if(!byPerson.has(k))byPerson.set(k,[]);byPerson.get(k).push(record);}
+  const evaluatePerson=person=>E.evaluate(person,p.code,date.value,Q,(v,d)=>V.validityState(v,d),byPerson.get(String(person.id))||[]);
+  const all=api.people().filter(x=>x.active!==false&&(!nucleus.value||x.nucleus===nucleus.value)&&(!profile.value||x.qualification===profile.value)).map(person=>({person,...evaluatePerson(person)})).sort(E.sort);
   if(selected.size){
-   const valid=new Set(api.people().filter(x=>x.active!==false&&selected.has(String(x.id))&&E.evaluate(x,p.code,date.value,Q,(v,d)=>V.validityState(v,d)).state==='candidate').map(x=>String(x.id)));
+   const valid=new Set(api.people().filter(x=>x.active!==false&&selected.has(String(x.id))&&evaluatePerson(x).state==='candidate').map(x=>String(x.id)));
    for(const id of selected)if(!valid.has(id))selected.delete(id);
    count();
   }
   const labels={candidate:'Candidato',pending:'Dati insufficienti',excluded:'Non eleggibile',owned:'Già abilitato'};
   counts.textContent=['candidate','pending','excluded','owned'].map(k=>labels[k]+': '+all.filter(x=>x.state===k).length).join(' · ')+' · Anzianità: CID crescente (criterio UM); CID non numerici in fondo.';
   const head=el('thead'),hr=el('tr');if(allowed)hr.append(el('th','Scegli'));for(const t of ['Nominativo','Nucleo','CID','Esito','Motivazione'])hr.append(el('th',t));head.append(hr);table.append(head);
-  const body=el('tbody');for(const row of all.filter(x=>state.value==='all'||x.state===state.value)){
+  const body=el('tbody'),visible=all.filter(x=>state.value==='all'||x.state===state.value);if(!visible.length){const tr=el('tr'),td=el('td',state.value==='candidate'?'Nessun candidato con tutti i requisiti documentati. Seleziona “Tutti gli esiti” per vedere i motivi.':'Nessun nominativo corrispondente.');td.colSpan=allowed?6:5;tr.append(td);body.append(tr);}for(const row of visible){
    const tr=el('tr');
    if(allowed){
     const cell=el('td');
